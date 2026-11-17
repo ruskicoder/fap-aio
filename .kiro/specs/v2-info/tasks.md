@@ -41,7 +41,7 @@ Compacted on 2026-10-22 from 21 to 12 subtasks with no requirement dropped; the 
   - _Requirements: 1.4, 8.6_
 
 - [ ] 4. [INF-4] Subjects and syllabus
-- [ ] 4.1 [INF-4.1] Build Subjects search, subject detail and the learning path
+- [x] 4.1 [INF-4.1] Build Subjects search, subject detail and the learning path
   - Info, Subjects: search by code or name through `data.search`, merged with curriculum rows; virtualized list.
   - Detail from `data.subject` (names, credits, prerequisites, pass mark, assessments, attendance, Coursera, materials, outcomes, time allocation, approval date); FLM and FAP links; curriculum term and transcript status; prerequisite ancestors to depth 5 and direct dependents with a cycle guard; data-quality flags explained.
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6; panel-ux R10.7_
@@ -60,8 +60,8 @@ Compacted on 2026-10-22 from 21 to 12 subtasks with no requirement dropped; the 
   - Schedule, Exams: grade publication date, resit marking, a link to the course's grade status, and "Refresh mark sheet" once the publication date has passed.
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 4.3, 6.1, 6.2, 6.3_
 
-- [ ] 6. [INF-6] Alerts and settings
-- [ ] 6.1 [INF-6.1] Emit alerts and declare the info settings
+- [x] 6. [INF-6] Alerts and settings
+- [x] 6.1 [INF-6.1] Emit alerts and declare the info settings
   - Attendance level changes, important P1 news (deadline within 14 days, exam eligibility, own subject code, or posted within 3 days) and Coursera before FE pushed to the inbox with dedupe key `${kind}|${itemId}|${level}`; clicks open the panel on the related section.
   - Settings: background refresh (enabled, period), notifications per kind (off by default; turning one on requests `notifications`), watch keywords with the diacritic-insensitive hint, Coursera checks and lecturer notes in `info.user`.
   - _Requirements: 4.4, 7.7, 7.8, 7.9, 8.1, 9.1, 9.2, 9.3; platform R1.3; panel-ux R8.1_

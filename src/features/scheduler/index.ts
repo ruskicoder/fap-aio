@@ -11,6 +11,8 @@ import { ExamsView } from './views/ExamsView'
 import { ExportView } from './views/ExportView'
 import type { ExamStore } from './types'
 import { registerSchedulerToday } from './today'
+import { registerKeepAliveSettings, registerReminderSettings } from './settings'
+import { wireKeepAlive } from './keepalive'
 
 // Upcoming exams for the segmented-control badge (panel-ux R2.2).
 let upcoming: number | null = null
@@ -30,6 +32,9 @@ export function registerSchedulerViews(): void {
   void read('exams').then(countExams)
   subscribe('exams', countExams)
   registerSchedulerToday()
+  registerReminderSettings()
+  registerKeepAliveSettings()
+  wireKeepAlive()
 }
 
 // Header Sync: this week's classes and the exams (panel-ux R2.3).
