@@ -32,13 +32,13 @@ Compacted on 2026-10-22 from 16 to 13 subtasks with no requirement dropped; the 
   - Tests: reachable, capped and unreachable cases; derived targets reproduce the goal.
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
 
-- [ ] 3. [GRD-3] Grade settings
-- [ ] 3.1 [GRD-3.1] Declare the grade settings and store
+- [x] 3. [GRD-3] Grade settings
+- [x] 3.1 [GRD-3.1] Declare the grade settings and store
   - In the `SettingsRegistry` Grades section: default tier (Good), non-GPA list with a reset to default, GPA goal, MOOC completion per course; per-course goals in `grades.settings`; every change recomputes at once.
   - _Requirements: 2.3, 7.1, 7.2, 7.7; panel-ux R8.1_
 
 - [ ] 4. [GRD-4] Inline page enhancements
-- [ ] 4.1 [GRD-4.1] Build `TranscriptSummary`
+- [x] 4.1 [GRD-4.1] Build `TranscriptSummary`
   - Shadow-rooted block before the transcript card with cumulative GPA, counted credits and per-semester GPA; `fap-aio-gpa-counted` row class styled through a page-level constructable sheet; links to the Grades view, the what-if simulator and the non-GPA setting; a layout-changed notice instead of a summary on parse failure.
   - _Requirements: 3.1, 3.2, 3.3, 3.4_
 - [ ] 4.2 [GRD-4.2] Build `GradeInline`
@@ -59,8 +59,8 @@ Compacted on 2026-10-22 from 16 to 13 subtasks with no requirement dropped; the 
   - Planner: target GPA and remaining credits (default from `info.curriculum` not passed, minus the non-GPA list), needed average, unreachable handling.
   - _Requirements: 9.1, 9.2, 9.3, 9.4, 10.1, 10.2, 10.3_
 
-- [ ] 6. [GRD-6] Export and rubric guard
-- [ ] 6.1 [GRD-6.1] Implement the exporter and the rubric schema guard
+- [x] 6. [GRD-6] Export and rubric guard
+- [x] 6.1 [GRD-6.1] Implement the exporter and the rubric schema guard
   - CSV (UTF-8 with BOM) and JSON with transcript rows, per-semester and cumulative GPA, the non-GPA list used and the export date, downloaded through a blob link.
   - Reject a `subject-rules` file whose schema major is not 1 unless a migration exists; show the rubric scrape date and the active data version.
   - _Requirements: 11.1, 11.2, 11.3, 12.1, 12.3; platform R5.4; platform amendment (no `downloads`)_
