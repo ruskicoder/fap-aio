@@ -72,6 +72,8 @@ Done 2026-10-31 (same session): G-UAT-M1 passed. After the Export recheck the ow
 
 Done 2026-11-17: M2 started on a cloud Opus session on the second account (branch `cloud/m2-ready`, reviewed locally and fast-forwarded into `version2/scaffold` at 32db5f8; not pushed). Built PLT-6.1 (packaged data, hash manifest, IndexedDB store), APP-1.1 (style pipeline and panel theme, no visible change without a saved theme) and GRD-1.1 (transcript and term list parsers). Cloud checks: typecheck, lint, 211 passed and 1 skipped; not rerun locally (1 GB RAM free). Report and six owner questions in `.kiro/reports/2026-11-17-cloud-m2.md`. Next: the PLT-8.1 G-UI round with the owner, then PLT-6.2, GRD-1.2 and GRD-2.
 
+Done 2026-11-17 (same day, cloud runs 2 and 3 on the second account): PLT-6.2 (data query handlers and content client), GRD-1.2 (mark sheet reader), GRD-2.1 to GRD-2.4 (GPA, course model, predictor with 9 of 9 golden cases, goals). Merged into `version2/scaffold` as cccc920 and 30ae671; not pushed. Cloud checks 246 passed and 1 skipped; not rerun locally. M2 is 9 of 24. Owner questions in `.kiro/reports/2026-11-17-cloud-m2-run2.md` and `-run3.md`; suggested guard: the FE floor should be `Math.max(4, finalExamMin)` so a data update cannot lower it. Every remaining M2 subtask needs a UI audit first: PLT-8.1 (options shown), PNL-3.1, G-UI-SETTINGS, G-UI-TODAY, G-UI-GRADES.
+
 ## Last sync
 
 <!-- docs-scaffold:sync:start -->
