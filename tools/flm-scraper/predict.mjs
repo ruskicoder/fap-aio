@@ -30,6 +30,8 @@ export function predict(subject, scores = {}, opts = {}) {
     { id: 'fair', minAverage: 7 }, { id: 'good', minAverage: 8 }, { id: 'excellent', minAverage: 9 },
   ], finalExamMin: 4, attendanceMinPercent: 80 };
   const scale = subject.scoringScale || 10;
+  // An FE is never below 4, whatever the rules passed in say.
+  const feMin = Math.max(4, rules.finalExamMin);
   const issues = [];
   const warnings = [];
 
@@ -45,14 +47,14 @@ export function predict(subject, scores = {}, opts = {}) {
   for (const a of subject.assessments.filter((x) => x.parentIndex == null && x.weight)) {
     const kids = childrenOf(a.index);
     if (kids.length) {
-      groups.push({ label: a.category, index: a.index, criterion: a.type === 'final' && a.finalKind === 'FE' ? maxCrit(a.completion, { value: rules.finalExamMin, inclusive: true }) : a.completion, members: kids.map((k) => k.index) });
+      groups.push({ label: a.category, index: a.index, criterion: a.type === 'final' && a.finalKind === 'FE' ? maxCrit(a.completion, { value: feMin, inclusive: true }) : a.completion, members: kids.map((k) => k.index) });
       gradable.push(...kids.map((k) => ({ ...k, groupFloor: groups[groups.length - 1].criterion })));
     } else gradable.push(a);
   }
   for (const a of gradable) {
     let crit = a.groupFloor ? maxCrit(a.completion, a.groupFloor) : a.completion;
     // Owner rule: FE needs >= 4 even if the syllabus leaves the cell empty.
-    if (a.type === 'final' && a.finalKind === 'FE' && !a.groupFloor) crit = maxCrit(crit, { value: rules.finalExamMin, inclusive: true });
+    if (a.type === 'final' && a.finalKind === 'FE' && !a.groupFloor) crit = maxCrit(crit, { value: feMin, inclusive: true });
     // Owner rule: every progress score must be > 0.
     if (a.type !== 'final' && !crit) crit = { value: 0, inclusive: false };
     const given = scores[a.index] || [];
@@ -98,13 +100,15 @@ export function predict(subject, scores = {}, opts = {}) {
       return { tier: t.id, target, reachable: issues.length === 0 && final >= target - EPS, final: +final.toFixed(2), displayed: round1(final) };
     }
     // Water-filling: smallest uniform score x so that sum w * max(x, floor) reaches the target.
-    const total = (x) => known + bonus + remaining.reduce((s, p) => s + p.weight * Math.max(x, floorOf(p.criterion)), 0);
+    const total = (x) => Math.min(scale, known + bonus + remaining.reduce((s, p) => s + p.weight * Math.max(x, floorOf(p.criterion)), 0));
+    // Checked on the displayed total (one decimal, half up): 0.05 under the target still shows it.
+    const reaches = (x) => round1(total(x)) >= target - EPS;
     let lo = 0;
     let hi = scale;
-    if (total(hi) < target - EPS) return { tier: t.id, target, reachable: false, reason: `needs more than ${scale} on every remaining component` };
+    if (!reaches(hi)) return { tier: t.id, target, reachable: false, reason: `needs more than ${scale} on every remaining component` };
     for (let i = 0; i < 40; i++) {
       const mid = (lo + hi) / 2;
-      if (total(mid) >= target - EPS) hi = mid; else lo = mid;
+      if (reaches(mid)) hi = mid; else lo = mid;
     }
     const x = Math.ceil(hi * 10 - EPS) / 10; // grades are given to 0.1
     return {
