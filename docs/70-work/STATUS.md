@@ -70,6 +70,8 @@ Done 2026-10-31 (same session, after UAT): owner UAT passed all 19 checklist ite
 
 Done 2026-10-31 (same session): G-UAT-M1 passed. After the Export recheck the owner asked for rooms with their site (F-8: `P.xxx` campus, `NVH.xxx` Nhà Văn hóa Sinh viên; FAP writes `011` in the exam list and `NVH 302` in the timetable), titles joined by a dash without spaces (F-9), and the minimized tab clear of the page scrollbar (F-10: the shell now measures the visible page area). 182 tests, m1-check 21 of 21. M1 is accepted. Next: M2, whose UI tasks need their own G-UI audits first.
 
+Done 2026-11-17: M2 started on a cloud Opus session on the second account (branch `cloud/m2-ready`, reviewed locally and fast-forwarded into `version2/scaffold` at 32db5f8; not pushed). Built PLT-6.1 (packaged data, hash manifest, IndexedDB store), APP-1.1 (style pipeline and panel theme, no visible change without a saved theme) and GRD-1.1 (transcript and term list parsers). Cloud checks: typecheck, lint, 211 passed and 1 skipped; not rerun locally (1 GB RAM free). Report and six owner questions in `.kiro/reports/2026-11-17-cloud-m2.md`. Next: the PLT-8.1 G-UI round with the owner, then PLT-6.2, GRD-1.2 and GRD-2.
+
 ## Last sync
 
 <!-- docs-scaffold:sync:start -->
