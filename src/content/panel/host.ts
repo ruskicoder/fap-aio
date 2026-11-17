@@ -6,11 +6,14 @@ import { createRoot, type Root } from 'react-dom/client'
 import css from './panel.css?inline'
 import { PanelApp } from './PanelApp'
 import { ViewStatusStrip } from './StatusStrip'
-import { PanelRouter } from './router'
+import { PanelRouter, isOverlay, useRoute } from './router'
 import { ViewOutlet, registerView } from './views'
 import { Navigation } from './nav'
 import { pageRoute } from './page-aware'
 import { SettingsView } from './SettingsView'
+import { registerGeneralSettings } from './settings/general'
+import { TodayView } from './today/TodayView'
+import { Welcome, isFirstRun } from './welcome/Welcome'
 import { viewportSize } from './geometry'
 import { runSyncAll, useSyncAll } from './actions'
 import { readPrefs } from '../../shared/panel-prefs'
@@ -52,7 +55,9 @@ export async function mountPanel(doc: Document = document, cssText: string = css
   shadow.appendChild(mountPoint)
   doc.body.appendChild(host)
   const vp = viewportSize(doc)
-  const initial = await loadPanelState({ width: vp.w, height: vp.h })
+  const loaded = await loadPanelState({ width: vp.w, height: vp.h })
+  // First run on an authenticated page: open docked to show the welcome (panel-ux R9.1).
+  const initial = (await isFirstRun()) ? { ...loaded, mode: 'docked' as const, collapsed: false } : loaded
   const root = createRoot(mountPoint)
   let updater: ((fn: (s: PanelState) => PanelState) => void) | null = null
   const router = new PanelRouter(initial.route)
@@ -61,7 +66,16 @@ export async function mountPanel(doc: Document = document, cssText: string = css
   router.subscribe((route) => updater?.((s) => ({ ...s, route })))
   // Page-aware tab, once per page load (panel-ux R4.1, R4.2).
   if ((await readPrefs()).pageAware) router.go(pageRoute(doc.location?.pathname ?? '/', doc), { source: 'page' })
-  registerView({ overlay: 'settings', label: 'Settings', icon: 'settings', component: async () => SettingsView })
+  registerGeneralSettings()
+  // Today: composed from the modules' providers (panel-ux R3).
+  const Today = () => createElement(TodayView, { router })
+  registerView({ tab: 'today', label: 'Today', icon: 'home', component: async () => Today })
+  // The route's section (deep links such as the non-GPA setting) scrolls Settings to it.
+  const SettingsOverlay = () => {
+    const r = useRoute(router)
+    return createElement(SettingsView, { section: isOverlay(r) && 'section' in r ? r.section : undefined })
+  }
+  registerView({ overlay: 'settings', label: 'Settings', icon: 'settings', component: async () => SettingsOverlay })
   const version = chrome.runtime.getManifest?.().version ?? ''
   root.render(createElement(Shell, { initial: { ...initial, route: router.current() }, host, version, router, bind: (u: Updater) => { updater = u } }))
   // Toolbar button and the toggle-panel command (panel-ux R7.1).
@@ -77,7 +91,7 @@ function Shell({ initial, host, version, router, bind }: { initial: PanelState; 
   const unread = useUnread()
   return createElement(Fragment, null, createElement(IconSprite), createElement(PanelApp, {
     initial, host, version, bind, syncing: sync.running,
-    headerActions: createElement(Bell), overlay: createElement(InboxPopover, { router }), tabBadge: unread,
+    headerActions: createElement(Bell), overlay: createElement(Fragment, null, createElement(InboxPopover, { router }), createElement(Welcome)), tabBadge: unread,
     onSync: () => void runSyncAll(),
     onSettings: () => router.go({ overlay: 'settings' }),
     status: createElement(ViewStatusStrip, { router }),

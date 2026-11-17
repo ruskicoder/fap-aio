@@ -9,6 +9,7 @@ vi.mock('../src/content/fap/queue', () => ({ queuedGet: vi.fn(), queue: { curren
 const { alerts, setInboxOpen } = await import('../src/content/panel/inbox/store')
 const { ago } = await import('../src/content/panel/inbox/Inbox')
 const { mountPanel } = await import('../src/content/panel/host')
+const { registerView } = await import('../src/content/panel/views')
 
 ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
 const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)) })
@@ -63,6 +64,8 @@ describe('inbox in the panel', () => {
       { id: 's', kind: 'sync', title: 'Sync failed', detail: 'Try again later', at: now - 7200_000, read: false, dedupeKey: 's' },
       { id: 'r', kind: 'sync', title: 'Synced', at: now - 9000_000, read: true, dedupeKey: 'r' },
     ] })
+    registerView({ tab: 'schedule', sub: 'exams', label: 'Exams', icon: 'school', component: async () => () => null })
+    await write('panel.prefs', { pageAware: true, keybinds: {}, recents: [], firstRun: 'done', docked: 'narrow' })
     let m!: Awaited<ReturnType<typeof mountPanel>>
     await act(async () => { m = await mountPanel(document, '') })
     await tick()
@@ -94,6 +97,7 @@ describe('inbox in the panel', () => {
   it('shows the unread count on the minimized edge tab', async () => {
     await write('alerts', { items: [{ id: 'g', kind: 'grade', title: 'x', at: Date.now(), read: false, dedupeKey: 'g' }] })
     await write('panel.state', { ...(await import('../src/shared/panel-state')).defaultPanelState({ width: 1200, height: 800 }), collapsed: true })
+    await write('panel.prefs', { pageAware: true, keybinds: {}, recents: [], firstRun: 'done', docked: 'narrow' })
     let m!: Awaited<ReturnType<typeof mountPanel>>
     await act(async () => { m = await mountPanel(document, '') })
     await tick()
