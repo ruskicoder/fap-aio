@@ -115,13 +115,13 @@ One row per phase, plus a row for any subtask with extra dependencies, gates or 
 | CORE-7 | Calendar export | v2-core-scheduler | M1 | CORE-6.1 | - | done |
 | CORE-8 | Reminders | v2-core-scheduler | M3 | CORE-5, PLT-8, PNL-6, CORE-11 | G-UAT-M2 | todo |
 | CORE-9 | Session keep-alive | v2-core-scheduler | M3 | CORE-2, PLT-4, PNL-6, CORE-11 | G-UAT-M2 | todo |
-| CORE-10 | Legacy storage cleanup | v2-core-scheduler | M3 | CORE-4, PNL-8.1 | G-UAT-M2 | todo |
+| CORE-10 | Legacy storage cleanup | v2-core-scheduler | M3 | CORE-4, PNL-8.1 | G-UAT-M2 | done |
 | CORE-11 | Settings and data controls | v2-core-scheduler | M3 | PNL-8.1, PLT-6 | G-UI-SETTINGS, G-UAT-M2 | todo |
 | PNL-1 | Panel state and shell | v2-panel-ux | M1 | CORE-4 | - | done |
 | PNL-1.2 | Status strip | v2-panel-ux | M1 | CORE-2 | - | todo |
 | PNL-2 | Navigation: router, tabs, sub-views and view registry | v2-panel-ux | M1 | PNL-1 | - | done |
 | PNL-3 | Visual system and accessibility | v2-panel-ux | M2 | PNL-2, APP-1 | G-UI-SHELL, G-UAT-M1 | done |
-| PNL-4 | Docked mode | v2-panel-ux | M3 | PNL-1, APP-1 | G-UI-SHELL, G-UAT-M2 | todo |
+| PNL-4 | Docked mode | v2-panel-ux | M3 | PNL-1, APP-1 | G-UI-SHELL, G-UAT-M2 | doing |
 | PNL-4.2 | Reserve the width through the appearance pipeline | v2-panel-ux | M3 | PNL-4.1 | G-SELECTORS, G-UAT-M2 | todo |
 | PNL-6 | Alerts inbox | v2-panel-ux | M2 | PNL-2, PLT-8 | G-UI-SHELL, G-UAT-M1 | done |
 | PNL-7 | Keyboard shortcuts and keybinds | v2-panel-ux | M3 | PNL-6, PNL-8.1 | G-UI-SHELL, G-UAT-M2 | todo |
@@ -136,9 +136,9 @@ One row per phase, plus a row for any subtask with extra dependencies, gates or 
 | GRD-5 | Panel views | v2-grades | M2 | GRD-2, GRD-3, PNL-6, PNL-9 | G-UI-GRADES, G-UAT-M1 | doing |
 | GRD-5.3 | What-if and Planner views | v2-grades | M3 | INF-1.1 | G-UAT-M2 | todo |
 | GRD-6 | Export and rubric guard | v2-grades | M2 | GRD-2 | G-UI-GRADES, G-UAT-M1 | done |
-| INF-1 | Info sources and parsers | v2-info | M3 | CORE-3 | G-UAT-M2 | todo |
+| INF-1 | Info sources and parsers | v2-info | M3 | CORE-3 | G-UAT-M2 | doing |
 | INF-1.2 | News, document and attendance sources | v2-info | M3 | - | G-SELECTORS, G-UAT-M2 | todo |
-| INF-2 | Analyzers and lecturer directory | v2-info | M3 | INF-1.1, CORE-5, PLT-6 | G-UAT-M2 | todo |
+| INF-2 | Analyzers and lecturer directory | v2-info | M3 | INF-1.1, CORE-5, PLT-6 | G-UAT-M2 | doing |
 | INF-3 | Background refresh | v2-info | M3 | INF-1, INF-2, PLT-4 | G-UAT-M2 | todo |
 | INF-4 | Subjects and syllabus | v2-info | M3 | INF-1.1, GRD-1, PNL-3, PLT-6 | G-UI-INFO, G-UAT-M2 | todo |
 | INF-4.2 | Refresh from FLM | v2-info | M5 | PLT-9 | G-UAT-M4 | todo |
@@ -294,3 +294,7 @@ Append-only. One line per iteration: date, task id, result, verification, commit
 - 2026-11-17 | F-13 | StatusStrip syncedAt reads `lastSync` or a registry cache's latest `fetchedAt`; sync stamps on Today (Classes, Exams), Courses (mark sheets) and GPA (transcript); M2 check gains two strip checks | tsc, eslint src, 326 passed and 1 skipped of 327 tests; m2-check 21 of 21 | committed (cloud/build)
 - 2026-11-17 | M2 browser check | npm run build, then tools/uat/m2-check.mjs in headless Chrome on the fixture server: 21 of 21 pass (welcome docked on first run with Sync this week, six flat tabs without overflow, Today, Courses with the rubric date, GPA, CSV with BOM, Settings General and Grades, inbox, transcript summary with 37 counted rows, prediction under the mark sheet, strip stamps, no other-host request); screenshots in ignore/uat/2026-11-17-m2/; G-UAT-M2 is waived (D-9) and the owner vets at the final UAT | m2-check 21 of 21 | committed (cloud/build)
 - 2026-11-17 | PLT-10.1 | src/background/diagnostics.ts (diagnostics handler: allow-list report of extension and Chrome major versions, platform, data version and source, granted optional permissions, budget in the last 5 minutes, identifier-like counters and storage byte counts; resets the counters), test seeding names, ids, marks, rooms, lecturers, free text and URLs with queries that must not appear; test/network-destinations.test.ts (files that fetch, use XMLHttpRequest or create tabs or windows name only fap.fpt.edu.vn, flm.fpt.edu.vn and raw.githubusercontent.com); 1 vet-list line | tsc, eslint src, 331 passed and 1 skipped of 332 tests, build | committed (cloud/build)
+- 2026-11-17 | PNL-4.1 | already built by the M1 shell rebuild (fixes F-1, F-2): 10 px edge snapping, 48 px undock at the pointer, header toggle, left-edge grip 320 to 640 px, drawer below 900 px with a 40% scrim; task text updated to the G-UI-SHELL requirement (the 24 px dock preview was dropped on 2026-10-26; old copy in `.deprecated/2026-11-17-owner-defaults/`); tests added for the 320 px minimum with the toggle and for closing the drawer by a click outside | tsc, eslint src, 333 passed and 1 skipped of 334 tests | committed (cloud/build)
+- 2026-11-17 | INF-1.1 | src/features/info/ (types, parse: unread flag from JSON with a zod check, bell list from data-notification-* with the read state from the unread-noti class when the attribute is not true or false, curriculum by position with term, code, name, prerequisite and replacement codes, credits null (no column on FAP) and the subject detail link when present; sources info.unread 2 min (JSON), info.bell 10 min (partial), info.curriculum 24 h; info module); registry SourceDef gains a json parser read through queuedGetJson | tsc, eslint src, 338 passed and 1 skipped of 339 tests, build | committed (cloud/build)
+- 2026-11-17 | INF-2.1 | src/features/info/analyze.ts (attendanceRisk: allowed = floor(total × (1 − minPercent/100)) with the FLM requirement, 80% by default, levels safe, warning, last chance, failed; predictorAttendance hands the figures to the grades predictor, which then fails exactly at the same limit; courseraDue: unticked Coursera-required current courses with a synced first FE ahead, days left, soonest first) | tsc, eslint src, 343 passed and 1 skipped of 344 tests | committed (cloud/build)
+- 2026-11-17 | CORE-10.1 | src/features/legacy/ (legacy.ts: the R12.1 key list, the fap-aio: prefix and MoveOut `CODE - Name` keys, scan, raw-value JSON export, removal of listed keys only, legacy.dismissed; LegacyBanner: one-time offer above the tabs, export downloaded through a blob link before removal, Not now stores the dismissal; LegacyReviewRow in Settings, Data and privacy, looks again), src/content/panel/banners.ts slot above the tabs; M2 check relaxed to General and Grades first; 3 vet-list lines | tsc, eslint src, 348 passed and 1 skipped of 349 tests, build | committed (cloud/build)
