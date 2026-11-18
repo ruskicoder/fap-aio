@@ -56,7 +56,7 @@ Compacted on 2026-10-22 from 26 to 16 subtasks with no requirement dropped; the 
   - Settings rows that record, clear and reset; refusal with the conflicting action or the reserved browser chord named; overrides only in `panel.prefs`; the toggle-panel row shows `commands.list` output and links to `chrome://extensions/shortcuts`; the `?` sheet lists all current keybinds.
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
 
-- [ ] 8. [PNL-8] Settings registry and Settings view
+- [x] 8. [PNL-8] Settings registry and Settings view
 - [x] 8.1 [PNL-8.1] Implement `SettingsRegistry` and the Settings view
   - `SettingDef` with sections, types, defaults, validation and custom rows; values stored in `settings`; the General section's own settings (page-aware tab, density, layout defaults).
   - Sections in the R8.1 order, sticky index when docked and a select when floating, search over label, description and key, default and "modified" marker per row.
@@ -64,7 +64,7 @@ Compacted on 2026-10-22 from 26 to 16 subtasks with no requirement dropped; the 
 - [x] 8.2 [PNL-8.2] Add export, import and reset
   - JSON `{ formatVersion: 1, settings }`; import validates each key and shows a diff before applying; reset section and reset all with confirmation.
   - _Requirements: 8.4, 8.5_
-- [ ] 8.3 [PNL-8.3] Build the Data and privacy and About sections
+- [x] 8.3 [PNL-8.3] Build the Data and privacy and About sections
   - Usage per store and IndexedDB total (`data.status`), export all data, clear data, legacy cleanup, data version and source, "Check for data updates", "Use packaged data", last skip reason, optional permission states, "Copy diagnostics"; About shows version, rubric and rules dates and links.
   - _Requirements: 8.1; platform R4.6, R5.7, R7.3; core R5.5, R12.4_
 

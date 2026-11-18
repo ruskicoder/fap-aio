@@ -27,6 +27,8 @@ export const MsgSchema = z.discriminatedUnion('type', [
   msg('budget.acquire', { priority: z.enum(['user', 'background']), source: z.string() }),
   msg('budget.release', { grantId: z.string(), outcome: z.enum(['ok', 'error', 'challenge']) }),
   msg('perm.request', { perm, reason: z.string() }),
+  // Which optional permissions are held; content scripts cannot ask chrome.permissions (platform R1.6).
+  msg('perm.state', {}),
   msg('notify', { alert: AlertSummarySchema }),
   msg('data.rules', { codes: z.array(z.string()) }),
   msg('data.subject', { code: z.string() }),
@@ -37,14 +39,16 @@ export const MsgSchema = z.discriminatedUnion('type', [
   msg('data.usePackaged', {}),
   msg('data.clearCaches', {}),
   msg('flm.refresh', { code: z.string() }),
+  // Drops a live FLM override so the channel or packaged syllabus applies again (platform R6.6).
+  msg('flm.remove', { code: z.string().max(20) }),
+  // Development builds only: reports whether a service worker fetch to FLM is signed in (gate G-FLM-COOKIE).
+  msg('dev.flmProbe', {}),
   msg('flm.parsed', {
     jobId: z.string(),
     result: z.union([z.record(z.unknown()), z.object({ error: z.string() }).strict()]),
   }),
-  // CSS editor validation, run by csstree in the service worker (appearance R4.3).
-  msg('css.validate', { css: z.string().max(200_000) }),
-  // Imported theme CSS sanitizing (appearance R5.4; platform R7.4).
-  msg('css.sanitize', { css: z.string().max(200_000) }),
+  // Opens the theme editor page (CSS editor or theme import) beside the FAP tab (appearance R4, R5; F-21).
+  msg('editor.open', { mode: z.enum(['css', 'import']), themeId: z.string().max(80).optional() }),
   msg('commands.list', {}),
   // Opens chrome://extensions/shortcuts, which a content script cannot open (panel-ux R7.4).
   msg('shortcuts.open', {}),
@@ -56,12 +60,14 @@ export const MsgSchema = z.discriminatedUnion('type', [
   msg('timer.run', { job: z.enum(['bg-refresh', 'keepalive']) }),
   msg('reads.stop', { reason: z.literal('challenge') }),
   msg('reads.resume', {}),
+  // From the theme editor page to its FAP tab: a theme preview as JSON (validated by the tab), or null to end it.
+  msg('theme.preview', { preview: z.string().max(1_000_000).nullable() }),
   msg('data.progress', {
     state: z.enum(['syncing', 'idle']),
     version: z.number().nullable(),
     skipped: z.string().optional(),
   }),
-  msg('flm.parse', { jobId: z.string(), html: z.string(), code: z.string() }),
+  msg('flm.parse', { jobId: z.string(), html: z.string().max(5_000_000), code: z.string(), sylId: z.number().int() }),
 ])
 
 export type Msg = z.infer<typeof MsgSchema>
