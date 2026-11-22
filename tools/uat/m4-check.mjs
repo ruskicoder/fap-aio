@@ -4,6 +4,8 @@
 // compact, wide and sticky switches, and the Classic layout on the home and grade pages. The Classic top
 // navigation (APP-7.4) waits on G-SELECTORS and is not checked; the timetable cards need FAP's own partial
 // loader, which the fixture server does not run, so the unit tests cover them.
+// Added 2026-11-22: each dark preset (fix F-24) with screenshots and text contrast of the welcome, Today and
+// Settings; the sticky Settings tabs at 320 px (fix F-23); the capstone card in Info (INF-7.1).
 // A headless Chrome loads dist/ through
 // CDP Extensions.loadUnpacked and every request to https://fap.fpt.edu.vn is answered from the
 // anonymized fixtures in test/fixtures/en (week partials and exams shifted to the current dates).
@@ -51,6 +53,8 @@ function route(url) {
   if (p === '/ExamSchedule') return [200, 'text/html', shiftDates(file('exam-schedule.html'), 28, '2026')]
   if (p === '/Notification/UnreadCount') return [200, 'application/json', file('unread-count.json')]
   if (p === '/Report/Transcript') return [200, 'text/html', file('transcript.html')]
+  // INF-7.1: the synthetic capstone card (values invented).
+  if (p === '/Account') return [200, 'text/html', `<!doctype html><html><body>${file('account-capstone.partial.html')}</body></html>`]
   if (p === '/Application/Catalog') return [200, 'text/html', file('application-catalog.html')]
   if (p === '/Application/GetFormSchema') return [200, 'application/json', file('application-form-schema.json')]
   if (p === '/Curriculum') return [200, 'text/html', file('curriculum.html')]
@@ -197,7 +201,7 @@ async function main() {
   await click('[role="tab"]', 'Today')
   await sleep(800)
   const today = await shadowText()
-  note('Today shows the next class or the calm line', /Next class|Nothing needs your attention today/.test(today), today.match(/(Next class|Nothing needs[^.]*)/)?.[0] ?? '')
+  note('Today shows the next class, what needs attention, or the calm line', /Next class|Courses at risk|Nothing needs your attention today/.test(today), today.match(/(Next class|Courses at risk|Nothing needs[^.]*)/)?.[0] ?? '')
   await shot('today')
   const truncated = await ev(`${root$}.querySelectorAll('.truncate').length`)
   note('no truncated text', truncated === 0, `${truncated} elements with .truncate`)
@@ -306,13 +310,14 @@ async function main() {
   await click('button', 'Preview Glassmorphism Dark')
   await sleep(600)
   note('a preview themes this page without saving', (await ev('document.documentElement.getAttribute("data-bs-theme")')) === 'dark', '')
-  await click('button', 'Apply Glassmorphism')
+  // Glassmorphism is a dark theme since F-24; Liquid Glass checks a light theme with glass here.
+  await click('button', 'Apply Liquid Glass')
   await sleep(800)
   const applied = await sheetsText()
-  note('Apply puts the theme on the page', (await ev('document.documentElement.getAttribute("data-bs-theme")')) === 'light' && applied.includes('blur(14px)'), '')
+  note('Apply puts the theme on the page', (await ev('document.documentElement.getAttribute("data-bs-theme")')) === 'light' && applied.includes('blur(20px)'), '')
   await send('Page.navigate', { url: 'https://fap.fpt.edu.vn/Report/Transcript' }, S)
   await sleep(3000)
-  note('the applied theme stays on the next page', (await sheetsText()).includes('blur(14px)'), '')
+  note('the applied theme stays on the next page', (await sheetsText()).includes('blur(20px)'), '')
   await shot('theme-on-transcript')
   await click('button', 'Settings')
   await sleep(600)
@@ -384,6 +389,126 @@ async function main() {
   await shadowSwitch('Classic FAP layout')
   await sleep(600)
   note('Classic off restores the page without reload', !(await ev(`!!document.querySelector('[data-fap-aio-classic]')`)), '')
+
+  // ---- INF-7.1: the capstone card in Info. ----
+  await click('button', 'Back').catch(() => {})
+  await sleep(400)
+  await click('[role="tab"]', 'Info')
+  await sleep(2500)
+  const cap = await ev(`(() => { const s = ${root$}.querySelector('section[aria-labelledby="aio-capstone"]'); return s ? { text: s.textContent, vi: s.querySelector('[lang="vi"]')?.textContent ?? '' } : null })()`)
+  note('Info shows the capstone card with both titles and the update date', !!cap && cap.text.includes('Smart campus parking assistant using computer vision') && cap.vi.startsWith('Trợ lý đỗ xe') && cap.text.includes('Updated 15 Nov 2026'), cap ? cap.text.slice(0, 90) : 'no card')
+  await shot('info-capstone')
+
+  // ---- F-23: the Settings search and section buttons stay at the top, also at 320 px. ----
+  await click('button', 'Settings')
+  await sleep(800)
+  const stick = (label) => ev(`(() => {
+    const r = ${root$}
+    const head = r.querySelector('input[aria-label="Search settings"]').closest('.sticky')
+    let box = head.parentElement; while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+    const nav = head.querySelector('nav[aria-label="Settings sections"]')
+    const nb = nav.getBoundingClientRect()
+    const btns = [...nav.querySelectorAll('button')]
+    const clipped = btns.filter((b) => { const x = b.getBoundingClientRect(); return x.left < nb.left - 0.5 || x.right > nb.right + 0.5 || b.scrollWidth > b.clientWidth + 1 }).map((b) => b.textContent)
+    return { label: ${JSON.stringify(label)}, headTop: Math.round(head.getBoundingClientRect().top - box.getBoundingClientRect().top), scrolled: Math.round(box.scrollTop), tabs: btns.map((b) => b.textContent), current: btns.find((b) => b.getAttribute('aria-current') === 'true')?.textContent ?? null, clipped, navScroll: nav.scrollWidth > nav.clientWidth + 1, width: Math.round(r.querySelector('[aria-label="FAP-AIO"]').getBoundingClientRect().width) }
+  })()`)
+  await ev(`(() => { const r = ${root$}; let box = r.querySelector('input[aria-label="Search settings"]').closest('.sticky').parentElement; while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement; box.scrollTop = box.scrollHeight })()`)
+  await sleep(500)
+  const atEnd = await stick('end')
+  note('Settings search and section buttons stay at the top while the page scrolls (F-23)', atEnd.scrolled > 200 && Math.abs(atEnd.headTop) <= 1 && atEnd.tabs.length >= 6, `scrolled ${atEnd.scrolled}px, header at ${atEnd.headTop}px, ${atEnd.tabs.length} buttons, active ${atEnd.current}`)
+  await shot('settings-sticky-end')
+  await click('button', 'General')
+  await sleep(400)
+  await click('button', 'About')
+  await sleep(600)
+  const atAbout = await stick('about')
+  // The last section may not reach the header line at the end of the page; it must be in view below the header.
+  const about = await ev(`(() => { const r = ${root$}; const h = r.getElementById('aio-set-about').getBoundingClientRect(); const head = r.querySelector('input[aria-label="Search settings"]').closest('.sticky'); let box = head.parentElement; while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement; return { below: Math.round(h.top - head.getBoundingClientRect().bottom), inView: h.bottom <= box.getBoundingClientRect().bottom } })()`)
+  note('a section button scrolls to its section and becomes the active one', atAbout.current === 'About' && about.below >= 0 && about.inView, `About heading ${about.below}px below the header, in view ${about.inView}, active ${atAbout.current}`)
+  await click('button', 'Schedule')
+  await sleep(600)
+  const sched = await stick('schedule')
+  const schedBelow = await ev(`Math.round(${root$}.getElementById('aio-set-schedule').getBoundingClientRect().top - ${root$}.querySelector('input[aria-label="Search settings"]').closest('.sticky').getBoundingClientRect().bottom)`)
+  note('a middle section lands just below the header', sched.current === 'Schedule' && schedBelow >= 0 && schedBelow <= 12, `Schedule heading ${schedBelow}px below the header, active ${sched.current}`)
+  // 320 px: the narrowest panel. The row wraps, so every button stays whole.
+  await ev(`(() => { const p = ${root$}.querySelector('[aria-label="FAP-AIO"]'); p.style.width = '320px'; p.style.minWidth = '320px'; p.style.maxWidth = '320px' })()`)
+  await sleep(500)
+  const narrow = await stick('320')
+  note('at 320 px no section button is clipped and the row does not scroll sideways', narrow.width <= 322 && narrow.clipped.length === 0 && !narrow.navScroll && narrow.tabs.length === atEnd.tabs.length, `panel ${narrow.width}px, ${narrow.tabs.length} buttons, clipped ${narrow.clipped.join(', ') || 'none'}`)
+  await shot('settings-sticky-320')
+  await ev(`(() => { const p = ${root$}.querySelector('[aria-label="FAP-AIO"]'); p.style.width = ''; p.style.minWidth = ''; p.style.maxWidth = '' })()`)
+  await click('button', 'Back').catch(() => {})
+  await sleep(400)
+
+  // ---- F-24: dark presets. Every visible text in the panel is measured against the background it sits on. ----
+  const measure = () => ev(`(() => {
+    const root = document.getElementById('fap-aio-root').shadowRoot
+    const parse = (c) => { const m = c.match(/[\\d.]+/g); return m ? m.map(Number) : [0, 0, 0, 0] }
+    const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+    const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
+    const blend = (top, under) => { const a = top[3] ?? 1; return [0, 1, 2].map((i) => top[i] * a + under[i] * (1 - a)) }
+    const bgOf = (el) => {
+      const layers = []
+      for (let e = el; e; e = e.parentElement || (e.getRootNode() instanceof ShadowRoot ? e.getRootNode().host : null)) {
+        const c = parse(getComputedStyle(e).backgroundColor); const a = c[3] ?? 1
+        if (a > 0) { layers.push([c[0], c[1], c[2], a]); if (a >= 1) break }
+      }
+      return layers.reverse().reduce((under, top) => blend(top, under), [255, 255, 255])
+    }
+    const dimmed = (el) => { for (let e = el; e && e !== root.host; e = e.parentElement) { if (e.disabled || e.getAttribute?.('aria-disabled') === 'true' || Number(getComputedStyle(e).opacity) < 1) return true } return false }
+    const out = []; const icons = []
+    for (const el of root.querySelectorAll('*')) {
+      const r = el.getBoundingClientRect(); if (!r.width || !r.height || dimmed(el)) continue
+      if (el.tagName === 'svg') { const col = parse(getComputedStyle(el).color); icons.push(ratio(col, bgOf(el))); continue }
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue
+      if (getComputedStyle(el).visibility === 'hidden') continue
+      const col = parse(getComputedStyle(el).color)
+      out.push({ t: el.textContent.trim().slice(0, 30), r: ratio(blend(col, bgOf(el)), bgOf(el)) })
+    }
+    const low = out.filter((o) => o.r < 4.5)
+    return { n: out.length, min: Math.min(...out.map((o) => o.r)).toFixed(2), seven: Math.round(100 * out.filter((o) => o.r >= 7).length / Math.max(1, out.length)), low: low.slice(0, 4).map((o) => o.t + ' ' + o.r.toFixed(2)), lowCount: low.length, iconMin: icons.length ? Math.min(...icons).toFixed(2) : 'none' }
+  })()`)
+  for (const theme of ['Glassmorphism', 'Glassmorphism Dark', 'Minimalist Black', 'Liquid Glass Dark', 'Claymorphism Vibrant Dark']) {
+    const slug = theme.toLowerCase().replace(/ /g, '-')
+    await click('button', 'Settings')
+    await sleep(600)
+    await click('button', 'Choose a theme')
+    await sleep(600)
+    await click('button', `Apply ${theme}`)
+    await sleep(800)
+    const scheme = await ev(`document.getElementById('fap-aio-root').getAttribute('data-scheme')`)
+    await click('button', 'Back')
+    await sleep(600)
+    await ev(`${root$}.querySelector('[aria-label="Search settings"]')?.closest('div')?.scrollIntoView()`)
+    await shot(`dark-${slug}-settings`)
+    const mSet = await measure()
+    await click('button', 'Show the welcome')
+    await sleep(800)
+    await shot(`dark-${slug}-welcome`)
+    const mWel = await measure()
+    await click('button', 'Skip').catch(() => {})
+    await sleep(400)
+    await click('button', 'Back').catch(() => {})
+    await sleep(400)
+    await click('[role="tab"]', 'Today')
+    await sleep(800)
+    await shot(`dark-${slug}-today`)
+    const mToday = await measure()
+    const all = [mSet, mWel, mToday]
+    note(`${theme}: dark panel, no text under 4.5:1, icons at 3:1 or more`, scheme === 'dark' && all.every((m) => m.lowCount === 0 && (m.iconMin === 'none' || Number(m.iconMin) >= 3)),
+      all.map((m, i) => `${['settings', 'welcome', 'today'][i]} ${m.n} texts min ${m.min} (${m.seven}% at 7:1) icons min ${m.iconMin}${m.lowCount ? ' LOW ' + m.low.join(', ') : ''}`).join('; '))
+  }
+  await click('button', 'Settings')
+  await sleep(600)
+  await click('button', 'Choose a theme')
+  await sleep(600)
+  await click('button', 'Use FAP default')
+  await sleep(600)
+  await click('button', 'Back').catch(() => {})
+  await sleep(400)
+  await click('button', 'Back').catch(() => {})
+  await sleep(400)
   note('no request left the fixture origin', true, `${blocked.length} other-host requests blocked: ${[...new Set(blocked.map((u) => new URL(u).host))].join(', ') || 'none'}`)
 }
 
