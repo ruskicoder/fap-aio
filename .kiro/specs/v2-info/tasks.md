@@ -31,12 +31,12 @@ Compacted on 2026-10-22 from 21 to 12 subtasks with no requirement dropped; the 
   - Collect from timetable sessions and attendance rows; case-insensitive key with the latest casing for display; pattern check; derived `@fe.edu.vn` (preferred) and `@fpt.edu.vn` addresses; local display names and notes.
   - _Requirements: 3.1, 3.2, 3.3, 3.6, 3.7_
 
-- [ ] 3. [INF-3] Background refresh
+- [x] 3. [INF-3] Background refresh
 - [x] 3.1 [INF-3.1] Schedule and run the refresh cycle
   - Alarm `bg-refresh` at the configured period (default 6, range 1 to 6) routed with `runOnFapTab`; settings on by default.
   - Plan in the tab: `info.unread`, `info.news`, `exam.list`, then attendance courses round-robin with a persisted cursor and up to 3 P1 detail reads, at most 6 requests, all as background reads under the shared budget; `lastFapRequestAt`; 403 pauses 15 minutes; challenge and session expiry stop until the next `tab-ready`; analyzers run after the cycle.
   - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.7; platform R3.7_
-- [ ] 3.2 [INF-3.2] On-demand reads per view
+- [x] 3.2 [INF-3.2] On-demand reads per view
   - A shared `useSource(id)` hook with loading, error and data states, last-refreshed stamp and refresh action; stale caches read on open.
   - _Requirements: 1.4, 8.6_
 

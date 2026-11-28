@@ -9,7 +9,7 @@ import { wireInfoAlerts } from './alerts'
 import { wireBackgroundRefresh } from './background'
 
 export function registerInfoViews(): void {
-  registerView({ tab: 'info', sub: 'subjects', label: 'Subjects', icon: 'search', component: async () => SubjectsView })
+  registerView({ tab: 'info', sub: 'subjects', label: 'Subjects', icon: 'search', component: async () => SubjectsView, lastSync: [{ label: 'Curriculum', key: 'cache:info.curriculum' }] })
   registerInfoSettings()
   wireInfoAlerts()
   wireBackgroundRefresh()
