@@ -8,12 +8,18 @@ import { defaultPanelState, type PanelState } from '../src/shared/panel-state'
 import { panelStateV1toV2 } from '../src/shared/storage/steps'
 import { defaultPrefs, readPrefs, updatePrefs } from '../src/shared/panel-prefs'
 import { DOCK_CLASS } from '../src/content/panel/page-dock'
+import { StylePipeline } from '../src/features/appearance/pipeline'
+import { startDock, type Dock } from '../src/features/appearance/layout/dock'
 
 ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
 
 const VW = 1200
 const VH = 800
 const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+// The dock layer writes its CSS on the next animation frame (PNL-4.2).
+const frame = () => act(async () => { await new Promise((r) => requestAnimationFrame(() => r(0))) })
+// The Jidox targets the page narrowing needs (docs/20-architecture/fap-v2/pages.md).
+const JIDOX = '<div class="wrapper"><div class="navbar-custom"></div><div class="content-page"></div><footer class="footer"></footer></div>'
 
 function render(state: PanelState, props: Partial<Parameters<typeof PanelApp>[0]> = {}) {
   const host = document.createElement('div')
@@ -33,10 +39,17 @@ function render(state: PanelState, props: Partial<Parameters<typeof PanelApp>[0]
 
 describe('panel shell', () => {
   let c: FakeChrome
+  let pipeline: StylePipeline
+  let dock: Dock | null = null
   beforeEach(() => {
     c = installFakeChrome()
-    document.body.innerHTML = ''
+    dock?.stop()
+    document.adoptedStyleSheets = []
+    document.body.innerHTML = JIDOX
     document.documentElement.className = ''
+    // The document_start entry's dock layer, which answers the panel (PNL-4.2).
+    pipeline = new StylePipeline(document)
+    dock = startDock(pipeline, document, window)
     Object.defineProperty(window, 'innerWidth', { value: VW, configurable: true })
     Object.defineProperty(window, 'innerHeight', { value: VH, configurable: true })
   })
@@ -118,8 +131,11 @@ describe('panel shell', () => {
     await tick()
     expect([px('left'), px('width')]).toEqual([VW - 400, 400])
     expect(host.style.getPropertyValue('height')).toBe('100vh')
+    await frame()
     expect(document.documentElement.classList.contains(DOCK_CLASS)).toBe(true)
-    expect(document.documentElement.style.getPropertyValue('--fap-aio-dock-w')).toBe('400px')
+    expect(pipeline.get('dock')).toContain('--fap-aio-dock-w:400px')
+    expect(document.documentElement.getAttribute('style')).toBeNull()
+    expect(host.textContent).not.toContain('layout has changed')
     expect([...q('section')!.querySelectorAll('[data-dir]')].map((e) => e.getAttribute('data-dir'))).toEqual(['w'])
     drag(q('[data-dir="w"]')!, [VW - 400, 300], [VW - 700, 300])
     expect(px('width')).toBe(640)
@@ -128,7 +144,9 @@ describe('panel shell', () => {
     drag(q('header div')!, [VW - 300, 20], [VW - 400, 20])
     expect(q('[aria-label="Dock panel"]')).toBeTruthy()
     await tick()
+    await frame()
     expect(document.documentElement.classList.contains(DOCK_CLASS)).toBe(false)
+    expect(pipeline.get('dock')).toBeNull()
     act(() => root.unmount())
   })
 
@@ -159,7 +177,25 @@ describe('panel shell', () => {
     const { q, root } = render({ ...defaultPanelState({ width: VW, height: VH }), mode: 'docked' })
     await tick()
     expect(q('[aria-label="Undock panel"]')).toBeTruthy()
+    await frame()
     expect(document.documentElement.classList.contains(DOCK_CLASS)).toBe(false)
+    expect(q('[role="status"]')).toBeNull()
+    act(() => root.unmount())
+  })
+
+  it('covers the page with a notice when FAP layout lacks the narrowing targets (PNL-4.2 fallback)', async () => {
+    document.body.innerHTML = '<div class="wrapper"><main></main></div>'
+    const { q, host, root } = render({ ...defaultPanelState({ width: VW, height: VH }), mode: 'docked' })
+    await tick()
+    await frame()
+    expect(document.documentElement.classList.contains(DOCK_CLASS)).toBe(false)
+    expect(pipeline.get('dock')).toBeNull()
+    expect(dock!.state().missing).toEqual(['.navbar-custom', '.content-page'])
+    expect(q('[role="status"]')!.textContent).toContain('covers the right side of the page')
+    // Undocking ends the notice.
+    act(() => q('[aria-label="Undock panel"]')!.click())
+    await tick()
+    expect(host.textContent).not.toContain('covers the right side')
     act(() => root.unmount())
   })
 
@@ -168,6 +204,7 @@ describe('panel shell', () => {
     const { px, host, root } = render({ ...defaultPanelState({ width: 800, height: VH }), mode: 'docked' })
     await tick()
     expect([px('left'), px('width')]).toEqual([0, 800])
+    await frame()
     expect(document.documentElement.classList.contains(DOCK_CLASS)).toBe(false)
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
     expect(host.querySelector('[aria-label="Open FAP-AIO panel"]')).toBeTruthy()

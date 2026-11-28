@@ -8,6 +8,7 @@ import { SAFE_CLASS, startAppearance } from '../src/features/appearance/early'
 import { installPanelTheme, panelThemeCss } from '../src/features/appearance/panel-theme'
 import { FAP_DEFAULT, parseActive, type ActiveStyle, type AppearanceActive } from '../src/features/appearance/state'
 import { write } from '../src/shared/storage/catalog'
+import { DOCK_CLASS, setPageDock } from '../src/content/panel/page-dock'
 
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
@@ -92,6 +93,33 @@ describe('ModeGuard', () => {
   })
 })
 
+// Runs before the early application tests, whose appearance instances stay subscribed to the store.
+describe('dock layer in the appearance entry', () => {
+  beforeEach(() => {
+    installFakeChrome()
+    document.adoptedStyleSheets = []
+  })
+
+  it('narrows the page through its dock layer, after the theme layers, and keeps it under FAP default (PNL-4.2)', async () => {
+    document.body.innerHTML = '<div class="wrapper"><div class="navbar-custom"></div><div class="content-page"></div></div>'
+    await write('appearance.active', single(style({ css: '' })))
+    const a = startAppearance(document, fakeMedia(false).win)
+    await a.ready
+    expect(setPageDock(420)?.narrowed).toBe(true)
+    await new Promise((r) => requestAnimationFrame(() => r(0)))
+    expect(document.documentElement.classList.contains(DOCK_CLASS)).toBe(true)
+    expect(texts(document).at(-1)).toContain('--fap-aio-dock-w: 420px')
+    await write('appearance.active', FAP_DEFAULT)
+    await tick()
+    expect(a.pipeline.get('vars')).toBeNull()
+    expect(a.pipeline.get('dock')).toContain('420px')
+    expect(document.adoptedStyleSheets).toHaveLength(1)
+    a.dock.stop()
+    expect(document.adoptedStyleSheets).toHaveLength(0)
+    expect(document.documentElement.classList.contains(DOCK_CLASS)).toBe(false)
+  })
+})
+
 describe('early application', () => {
   let c: FakeChrome
   beforeEach(() => {
@@ -142,6 +170,7 @@ describe('early application', () => {
     expect(a.pipeline.get('user')).toBeNull()
     expect(document.documentElement.classList.contains(SAFE_CLASS)).toBe(true)
   })
+
 })
 
 describe('panel theme', () => {
