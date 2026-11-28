@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Synthetic FLM syllabus search page, signed in (invented subject ZZZ101), with the structure of
+     /gui/role/student/SyllabusManagement?searchOn=Code&keyword=ZZZ101: the student menu and one
+     table.table-striped with the columns the reference scraper reads by position (id, code, subject,
+     syllabus, active, approved, decision). The search is a substring search, so ZZZ101c is listed too,
+     and an older inactive syllabus of ZZZ101 stays in the list. -->
+<html lang="en"><head><meta charset="utf-8"><title>Syllabus Management</title></head><body>
+<nav class="navbar">
+  <a href="/gui/role/student/ListCurriculum">View Curriculum</a>
+  <a href="/gui/role/student/SyllabusManagement">View Syllabus</a>
+  <a href="/gui/tool/AllPrequisiteSubject.aspx">Show Learning Path of a Subject</a>
+  <span>User's role: Student</span>
+  <a href="/Logout.aspx">Sign out</a>
+</nav>
+<form method="get" action="/gui/role/student/SyllabusManagement">
+  <select name="searchOn"><option selected>Code</option><option>Name</option></select>
+  <input name="keyword" value="ZZZ101"><button type="submit">Search</button>
+</form>
+<table class="table table-striped">
+  <tr><th>Syllabus ID</th><th>Subject Code</th><th>Subject Name</th><th>Syllabus Name</th><th>IsActive</th><th>IsApproved</th><th>DecisionNo MM/dd/yyyy</th></tr>
+  <tr><td>98000</td><td>ZZZ101</td><td>Sample Systems</td><td>Sample Systems_Hệ thống mẫu</td><td><input type="checkbox" disabled></td><td><input type="checkbox" checked disabled></td><td>45/QĐ-ĐHFPT dated 1/10/2020</td></tr>
+  <tr><td>99001</td><td>ZZZ101</td><td>Sample Systems</td><td>Sample Systems_Hệ thống mẫu</td><td><input type="checkbox" checked disabled></td><td><input type="checkbox" checked disabled></td><td>123/QĐ-ĐHFPT dated 11/22/2024</td></tr>
+  <tr><td>99002</td><td>ZZZ101c</td><td>Sample Systems with Coursera</td><td>Sample Systems with Coursera_Hệ thống mẫu</td><td><input type="checkbox" checked disabled></td><td><input type="checkbox" checked disabled></td><td>124/QĐ-ĐHFPT dated 11/22/2024</td></tr>
+</table>
+</body></html>

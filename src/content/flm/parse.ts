@@ -293,6 +293,34 @@ export function compactEntry(s: Normalised) {
   }
 }
 
+/** What a SyllabusManagement search page says about one subject code (platform R6.3, R6.4). */
+export type FlmSearch = { kind: 'found'; sylId: number; code: string } | { kind: 'not-found' } | { kind: 'signed-out' }
+
+// Columns of the search table, by position as in the reference scraper's listSyllabi.
+const COL = { sylId: 0, code: 1, active: 4, approved: 5 } as const
+
+/**
+ * The syllabus id for `code` from a search page. Rows match the code exactly (the search is a substring
+ * search, so ZZZ101 also lists ZZZ101c); an active and approved syllabus wins, then the highest id.
+ * Without the result table, a sign-in form means signed out and the student menu means FLM found nothing;
+ * any other page counts as signed out, the reading that keeps the stored data (design step 3).
+ */
+export function parseFlmSearch(html: string, code: string, doc?: Document): FlmSearch {
+  const page = doc ?? new DOMParser().parseFromString(html, 'text/html')
+  const table = parseTable(page.querySelector<HTMLTableElement>('table.table-striped'))
+  if (!table) {
+    if (page.querySelector('input[type="password"], form[action*="login" i], a[href*="login" i]')) return { kind: 'signed-out' }
+    return page.querySelector('a[href*="SyllabusManagement" i]') ? { kind: 'not-found' } : { kind: 'signed-out' }
+  }
+  const want = code.trim().toUpperCase()
+  const rows = table.rows
+    .map((r) => ({ sylId: Number(clean(r[COL.sylId])), code: clean(r[COL.code]), current: bool(r[COL.active]) && bool(r[COL.approved]) }))
+    .filter((r) => Number.isInteger(r.sylId) && r.sylId > 0 && r.code.toUpperCase() === want)
+    .sort((a, b) => Number(b.current) - Number(a.current) || b.sylId - a.sylId)
+  const best = rows[0]
+  return best ? { kind: 'found', sylId: best.sylId, code: best.code } : { kind: 'not-found' }
+}
+
 export type FlmParsed = { full: SubjectFull; rules: SubjectRule } | { error: string }
 
 /** A detail page to validated full and compact entries, or why it could not be read (signed out, layout changed). */

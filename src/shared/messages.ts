@@ -38,7 +38,8 @@ export const MsgSchema = z.discriminatedUnion('type', [
   msg('data.check', {}),
   msg('data.usePackaged', {}),
   msg('data.clearCaches', {}),
-  msg('flm.refresh', { code: z.string() }),
+  // Reads one subject's syllabus from FLM (platform R6; D-1: service worker fetch with the FLM cookie).
+  msg('flm.refresh', { code: z.string().max(20) }),
   // Drops a live FLM override so the channel or packaged syllabus applies again (platform R6.6).
   msg('flm.remove', { code: z.string().max(20) }),
   // Development builds only: reports whether a service worker fetch to FLM is signed in (gate G-FLM-COOKIE).
@@ -69,6 +70,8 @@ export const MsgSchema = z.discriminatedUnion('type', [
     version: z.number().nullable(),
     skipped: z.string().optional(),
   }),
+  // The FLM search page to the requesting tab, which finds the syllabus id (the service worker has no DOM parser).
+  msg('flm.parseSearch', { jobId: z.string(), html: z.string().max(5_000_000), code: z.string().max(20) }),
   msg('flm.parse', { jobId: z.string(), html: z.string().max(5_000_000), code: z.string(), sylId: z.number().int() }),
 ])
 

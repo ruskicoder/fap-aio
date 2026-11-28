@@ -6,6 +6,9 @@
 // loader, which the fixture server does not run, so the unit tests cover them.
 // Added 2026-11-22: each dark preset (fix F-24) with screenshots and text contrast of the welcome, Today and
 // Settings; the sticky Settings tabs at 320 px (fix F-23); the capstone card in Info (INF-7.1).
+// PLT-9.2 and INF-4.2 (2026-11-29) add "Refresh from FLM" on a subject: the grant window on the first read,
+// the service worker's two paced GETs to FLM (answered here from test/fixtures/flm, intercepted in the
+// service worker), the live badge and its removal, the sign-in prompt and the not-found line.
 // GRD-7 (2026-11-22) adds the
 // GPA scale switch, the Record view with its paced read job (progress, partial results, Cancel and Resume),
 // the printable grade list window (content, options, print media, an A4 PDF), the Attendance view and the
@@ -15,7 +18,7 @@
 // anonymized fixtures in test/fixtures/en (week partials and exams shifted to the current dates).
 // Every other host the page requests is blocked, and Chrome's background services are switched off,
 // so nothing reaches FAP or Cloudflare. Screenshots and a report go
-// to ignore/uat/<date>/. Usage: node tools/uat/m4-check.mjs  (run through the machine's heavy lock)
+// to ignore/uat/<date>/. Usage: [CHROME_BIN=<path to chrome>] node tools/uat/m4-check.mjs  (run through the machine's heavy lock)
 import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -85,8 +88,29 @@ function route(url) {
   return [404, 'text/html', file('not-found.html')]
 }
 
+// FLM (PLT-9.2): synthetic search and detail pages for the code asked, a sign-in redirect, or a search
+// without results. flmMode picks the answer.
+const flmFile = (n) => readFileSync(join(root, 'test', 'fixtures', 'flm', n), 'utf8')
+let flmMode = 'signed-in'
+function flmRoute(url) {
+  const u = new URL(url)
+  if (/^\/Login\.aspx$/i.test(u.pathname)) return [200, flmFile('login.html')]
+  if (flmMode === 'signed-out') return [302, '', `https://flm.fpt.edu.vn/Login.aspx?ReturnUrl=${encodeURIComponent(u.pathname + u.search)}`]
+  if (u.pathname === '/gui/role/student/SyllabusManagement') {
+    const code = u.searchParams.get('keyword') ?? ''
+    return [200, flmMode === 'not-found' ? flmFile('syllabus-search-empty.html').replaceAll('ZZZ999', code) : flmFile('syllabus-search.html').replaceAll('ZZZ101', code)]
+  }
+  if (u.pathname === '/gui/role/student/SyllabusDetails') return [200, flmFile('syllabus-detail.html').replaceAll('ZZZ101', flmCode)]
+  return [404, '<!doctype html><title>Not found</title>']
+}
+let flmCode = 'ZZZ101'
+
 // ---- CDP over a pipe ------------------------------------------------------------------------
-const chrome = spawn('/usr/bin/google-chrome', [
+// CHROME_BIN picks the browser (for example Chrome for Testing from npx @puppeteer/browsers); Chrome refuses
+// to start as root without --no-sandbox, which a container run needs.
+const CHROME_BIN = process.env.CHROME_BIN || '/usr/bin/google-chrome'
+const chrome = spawn(CHROME_BIN, [
+  ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
   '--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
   `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-gpu',
   '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-features=OptimizationHints,MediaRouter',
@@ -552,6 +576,79 @@ async function main() {
   const cap = await ev(`(() => { const s = ${root$}.querySelector('section[aria-labelledby="aio-capstone"]'); return s ? { text: s.textContent, vi: s.querySelector('[lang="vi"]')?.textContent ?? '' } : null })()`)
   note('Info shows the capstone card with both titles and the update date', !!cap && cap.text.includes('Smart campus parking assistant using computer vision') && cap.vi.startsWith('Trợ lý đỗ xe') && cap.text.includes('Updated 15 Nov 2026'), cap ? cap.text.slice(0, 90) : 'no card')
   await shot('info-capstone')
+
+  // ---- PLT-9.2 and INF-4.2: Refresh from FLM on a subject. ----
+  // The service worker's FLM requests are intercepted in its own target; nothing leaves the machine.
+  const swTarget = (await send('Target.getTargets')).targetInfos.find((t) => t.type === 'service_worker' && t.url.startsWith(`chrome-extension://${id}/`))
+  const { sessionId: W } = await send('Target.attachToTarget', { targetId: swTarget.targetId, flatten: true })
+  const flmReqs = []
+  handlers.push(async (m) => {
+    if (m.method !== 'Fetch.requestPaused' || m.sessionId !== W) return
+    const { requestId, request } = m.params
+    flmReqs.push({ url: request.url, method: request.method, at: Date.now() })
+    const [status, body, location] = flmRoute(request.url)
+    const headers = [{ name: 'Content-Type', value: 'text/html; charset=utf-8' }, ...(location ? [{ name: 'Location', value: location }] : [])]
+    return send('Fetch.fulfillRequest', { requestId, responseCode: status, responseHeaders: headers, body: Buffer.from(body).toString('base64') }, W)
+  })
+  await send('Fetch.enable', { patterns: [{ urlPattern: 'https://flm.fpt.edu.vn/*' }] }, W)
+  const swHasFlm = async () => (await send('Runtime.evaluate', { expression: 'chrome.permissions.contains({ origins: ["https://flm.fpt.edu.vn/*"] })', awaitPromise: true, returnByValue: true }, W)).result.value
+  const grantTargets = async () => (await send('Target.getTargets')).targetInfos.filter((t) => t.url.includes('/src/pages/grant/grant.html?perm=flm'))
+  const waitText = async (re, ms = 12_000) => { let t = ''; for (let i = 0; i < ms / 250 && !re.test(t); i++) { await sleep(250); t = await shadowText() } return t }
+  const flmCount = (path) => flmReqs.filter((r) => new URL(r.url).pathname === path).length
+  flmCode = 'PRF192'
+  const searchBox = 'input[type="search"][aria-label="Search subjects by code or name"]'
+  await typeInto(searchBox, 'PRF192')
+  await sleep(800)
+  await click('li button', 'PRF192 · Programming FundamentalsCurriculum term 0').catch(() => ev(`[...${root$}.querySelectorAll('li button')].find((b) => b.textContent.startsWith('PRF192'))?.click()`))
+  await sleep(1500)
+  const d0 = await shadowText()
+  note('a subject detail offers Refresh from FLM, with no live badge yet (INF-4.2)', !!(await box('button', 'Refresh from FLM')) && d0.includes('PRF192 · Programming Fundamentals') && !d0.includes('Live from FLM'), d0.match(/Approved: [\d-]+/)?.[0] ?? '')
+  note('FLM access is not held before the first read (platform R1.4)', (await swHasFlm()) === false, '')
+  await click('button', 'Refresh from FLM')
+  let grant = []
+  for (let i = 0; i < 20 && !grant.length; i++) { await sleep(250); grant = await grantTargets() }
+  note('the first Refresh from FLM opens the FLM grant window (PLT-8.1)', grant.length === 1 && flmReqs.length === 0, grant[0]?.url.replace(/^chrome-extension:\/\/[a-z]+/, '') ?? 'no window')
+  // Chrome's own permission prompt cannot be answered in headless Chrome; chrome://extensions grants the
+  // same site access the student would allow there, then the grant window's button finishes the flow.
+  const { targetId: X } = await send('Target.createTarget', { url: 'chrome://extensions/' })
+  const { sessionId: XS } = await send('Target.attachToTarget', { targetId: X, flatten: true })
+  await sleep(1500)
+  await send('Runtime.evaluate', { expression: `new Promise((res) => chrome.developerPrivate.addHostPermission('${id}', 'https://flm.fpt.edu.vn/*', () => res(chrome.runtime.lastError?.message ?? 'ok')))`, awaitPromise: true, returnByValue: true }, XS)
+  await send('Target.closeTarget', { targetId: X })
+  const { sessionId: G } = await send('Target.attachToTarget', { targetId: grant[0].targetId, flatten: true })
+  const gb = (await send('Runtime.evaluate', { expression: `(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent === 'Allow FLM access'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`, returnByValue: true }, G)).result.value
+  if (gb) {
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: gb.x, y: gb.y, button: 'left', clickCount: 1 }, G)
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: gb.x, y: gb.y, button: 'left', clickCount: 1 }, G)
+  }
+  const d1 = await waitText(/Updated from FLM|could not|not granted|stopped/)
+  note('Allow FLM access grants it and the read runs', !!gb && (await swHasFlm()) === true, '')
+  const reads = flmReqs.map((r) => `${r.method} ${new URL(r.url).pathname}`)
+  const gap = flmReqs.length === 2 ? flmReqs[1].at - flmReqs[0].at : null
+  note('the service worker reads FLM with two GETs, search then detail, at least 2.5 s apart (PLT-9.2)', JSON.stringify(reads) === JSON.stringify(['GET /gui/role/student/SyllabusManagement', 'GET /gui/role/student/SyllabusDetails']) && gap >= 2500 && new URL(flmReqs[0].url).searchParams.get('keyword') === 'PRF192' && new URL(flmReqs[1].url).searchParams.get('sylID') === '99001', `${reads.join(', ')}; ${gap} ms apart`)
+  note('the live syllabus replaces the packaged one, with its read time', d1.includes('Updated from FLM: syllabus 99001, approved 2024-12-01.') && /Live from FLM read \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}/.test(d1) && d1.includes('Approved: 2024-12-01') && !!(await box('button', 'Remove live copy')), d1.match(/Live from FLM read [^R]*/)?.[0] ?? d1.slice(0, 120))
+  const flmClip = await clippedNow()
+  note('nothing clipped on the subject detail', flmClip.length === 0, flmClip.join(' | ') || 'none')
+  await shot('info-subject-flm-live')
+  await click('button', 'Remove live copy')
+  const d2 = await waitText(/Live copy removed/)
+  note('Remove live copy brings the packaged syllabus back', d2.includes("Live copy removed. The syllabus from FAP-AIO's data applies again.") && !d2.includes('Live from FLM') && d2.includes('Approved: 2024-11-22'), d2.match(/Approved: [\d-]+/)?.[0] ?? '')
+  flmMode = 'signed-out'
+  const before = flmReqs.length
+  await click('button', 'Refresh from FLM')
+  const d3 = await waitText(/Sign in to FLM to refresh syllabi|could not|stopped/)
+  const signIn = await ev(`(() => { const a = [...${root$}.querySelectorAll('a')].find((x) => x.textContent === 'Open FLM to sign in'); return a ? [a.href, a.target] : null })()`)
+  note('signed out: the sign-in prompt with a link that opens FLM in a new tab, data kept', d3.includes('Sign in to FLM to refresh syllabi') && JSON.stringify(signIn) === JSON.stringify(['https://flm.fpt.edu.vn/', '_blank']) && d3.includes('Approved: 2024-11-22') && !d3.includes('Live from FLM'), JSON.stringify(signIn))
+  note('signed out: one search request, no detail request, no second grant window', flmCount('/gui/role/student/SyllabusManagement') === 2 && flmCount('/gui/role/student/SyllabusDetails') === 1 && (await grantTargets()).length === 0, flmReqs.slice(before).map((r) => new URL(r.url).pathname).join(', '))
+  await shot('info-subject-flm-signed-out')
+  flmMode = 'not-found'
+  await click('button', 'Refresh from FLM')
+  const d4 = await waitText(/FLM has no syllabus|could not|stopped/)
+  note('not found: FLM has no syllabus for the code, data kept', d4.includes('FLM has no syllabus for PRF192. The data shown stays.') && flmCount('/gui/role/student/SyllabusDetails') === 1, '')
+  flmMode = 'signed-in'
+  await click('button', 'Back to the list')
+  await typeInto(searchBox, '')
+  await sleep(400)
 
   // ---- F-23: the Settings search and section buttons stay at the top, also at 320 px. ----
   await click('button', 'Settings')

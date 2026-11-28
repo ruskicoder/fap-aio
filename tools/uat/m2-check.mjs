@@ -7,7 +7,7 @@
 // anonymized fixtures in test/fixtures/en (week partials and exams shifted to the current dates).
 // Every other host the page requests is blocked, and Chrome's background services are switched off,
 // so nothing reaches FAP or Cloudflare. Screenshots and a report go
-// to ignore/uat/<date>/. Usage: node tools/uat/m2-check.mjs  (run through the machine's heavy lock)
+// to ignore/uat/<date>/. Usage: [CHROME_BIN=<path to chrome>] node tools/uat/m2-check.mjs  (run through the machine's heavy lock)
 import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -55,7 +55,11 @@ function route(url) {
 }
 
 // ---- CDP over a pipe ------------------------------------------------------------------------
-const chrome = spawn('/usr/bin/google-chrome', [
+// CHROME_BIN picks the browser (for example Chrome for Testing from npx @puppeteer/browsers); Chrome refuses
+// to start as root without --no-sandbox, which a container run needs.
+const CHROME_BIN = process.env.CHROME_BIN || '/usr/bin/google-chrome'
+const chrome = spawn(CHROME_BIN, [
+  ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
   '--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
   `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-gpu',
   '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-features=OptimizationHints,MediaRouter',

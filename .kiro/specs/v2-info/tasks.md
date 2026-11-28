@@ -40,12 +40,12 @@ Compacted on 2026-10-22 from 21 to 12 subtasks with no requirement dropped; the 
   - A shared `useSource(id)` hook with loading, error and data states, last-refreshed stamp and refresh action; stale caches read on open.
   - _Requirements: 1.4, 8.6_
 
-- [ ] 4. [INF-4] Subjects and syllabus
+- [x] 4. [INF-4] Subjects and syllabus
 - [x] 4.1 [INF-4.1] Build Subjects search, subject detail and the learning path
   - Info, Subjects: search by code or name through `data.search`, merged with curriculum rows; virtualized list.
   - Detail from `data.subject` (names, credits, prerequisites, pass mark, assessments, attendance, Coursera, materials, outcomes, time allocation, approval date); FLM and FAP links; curriculum term and transcript status; prerequisite ancestors to depth 5 and direct dependents with a cycle guard; data-quality flags explained.
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6; panel-ux R10.7_
-- [ ] 4.2 [INF-4.2] Add "Refresh from FLM"
+- [x] 4.2 [INF-4.2] Add "Refresh from FLM"
   - Per-subject button calling `flm.refresh`, live-data badge with fetch date, remove override, the sign-in prompt with link.
   - _Requirements: platform R6.1, R6.4, R6.5_
 

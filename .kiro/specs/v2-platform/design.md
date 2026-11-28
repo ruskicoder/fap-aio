@@ -144,6 +144,7 @@ type Msg =
   | { v: 1; type: 'reads.stop'; reason: 'challenge' }
   | { v: 1; type: 'reads.resume' }
   | { v: 1; type: 'data.progress'; state: 'syncing' | 'idle'; version: number | null; skipped?: string }
+  | { v: 1; type: 'flm.parseSearch'; jobId: string; html: string; code: string }  // added 2026-11-29 (PLT-9.2)
   | { v: 1; type: 'flm.parse'; jobId: string; html: string; code: string };
 
 type Reply<T> = { ok: true; value: T } | { ok: false; error: { kind: string; detail?: string } };
@@ -152,7 +153,7 @@ type Reply<T> = { ok: true; value: T } | { ok: false; error: { kind: string; det
 - Validation (R2.2, R2.3): the router checks `sender.id === chrome.runtime.id`. For content-script senders it also checks `new URL(sender.url).origin === 'https://fap.fpt.edu.vn'` and `sender.frameId === 0`; for `perm.result` the sender URL must be the extension's `grant.html`. It then checks the message shape with a zod schema. Failures are dropped and counted in `diag.counters` (shown by "Copy diagnostics").
 - Replies use `sendResponse` with `return true`. Every handler resolves within 10 s except `perm.request` (120 s) and `flm.refresh` (60 s) (R2.5). The content-script wrapper `call(msg, timeoutMs)` turns a missing reply into `{ ok: false, error: { kind: 'timeout' } }`.
 - Settings changes need no message: every context listens to `chrome.storage.onChanged` (this replaces the `settings-changed` broadcast in the core and panel designs). The service worker re-plans alarms from the same event.
-- FLM pages are parsed in a FAP content script, because a service worker has no `DOMParser`. The service worker fetches the HTML, sends `flm.parse` to the requesting tab, and stores the `flm.parsed` result.
+- FLM pages are parsed in a FAP content script, because a service worker has no `DOMParser`. The service worker fetches the HTML and sends `flm.parseSearch` (search page) and then `flm.parse` (detail page) to the requesting tab. The tab's reply to each message carries the result, which the service worker validates with zod before it stores it. `flm.parsed` stays in the union unused (2026-11-29, PLT-9.2).
 
 ## Shared request budget
 
@@ -292,11 +293,11 @@ Triggers (R5.2): `runtime.onInstalled` (install or update) creates alarm `data-c
 
 `flm.refresh { code }`:
 1. Check `permissions.contains({ origins: ['https://flm.fpt.edu.vn/*'] })`, and if missing run the optional permission flow.
-2. `GET /gui/role/student/SyllabusManagement?searchOn=Code&keyword=<code>`, wait 2.5 s, then `GET /gui/role/student/SyllabusDetails?sylID=<id>` (routes from the 2026-10-10 scrape record).
-3. A redirect to FLM's sign-in page, or a response without the search table, ends the job. The panel then shows "Sign in to FLM to refresh syllabi" with a link that opens `https://flm.fpt.edu.vn/` in a new tab (R6.4).
-4. The detail HTML goes to the requesting tab as `flm.parse`. The tab parses it with the same parser as `tools/flm-scraper/flm-scraper.js`, ported to TypeScript, and returns `flm.parsed`. The service worker stores the result in `overrides`.
+2. `GET /gui/role/student/SyllabusManagement?searchOn=Code&keyword=<code>`, wait 2.5 s after the response, then `GET /gui/role/student/SyllabusDetails?sylID=<id>` (routes from the 2026-10-10 scrape record). Both requests use `credentials: 'include'` and `cache: 'no-store'`. Reads run one at a time, and the 2.5 s pause also holds between the requests of two reads; a second click on a subject that is being read joins the running read.
+3. A sign-in answer ends the job: 401 or 403, a redirect to another host or to a sign-in path, or a page without the search table. The panel then shows "Sign in to FLM to refresh syllabi" with a link that opens `https://flm.fpt.edu.vn/` in a new tab (R6.4). The tab reads the search page (`flm.parseSearch`): rows with the exact code, an active and approved syllabus first, then the highest id. A page without the table but with FLM's student menu means FLM has no syllabus for the code ("not found"); a page with a sign-in form, or any other page, counts as signed out.
+4. The detail HTML goes to the requesting tab as `flm.parse`. The tab parses it with the same parser as `tools/flm-scraper/flm-scraper.js`, ported to TypeScript, and answers in its reply. The service worker stores the result in `overrides` when it is at least as new as the active entry ("updated"); an older FLM syllabus is not stored ("current", R6.6).
 
-Open point for implementation: whether the service worker's `fetch` to FLM carries the FLM session cookie under the browser's third-party cookie settings. The first implementation task for this feature is a spike that checks it on the owner's browser. If it does not, the fallback opens FLM in a background tab and reads it from a content script registered for the FLM host. This fallback would need the `scripting` permission, which shows no install warning.
+Decision D-1 (answered 2026-11-29 with the owner default while G-FLM-COOKIE is waived): the service worker fetches FLM with `credentials: 'include'` under the optional `https://flm.fpt.edu.vn/*` host permission. The content-script fallback (FLM read in a background tab by a script registered for the FLM host, which needs the `scripting` permission) is not built. The PLT-9.1 probe confirms a signed-in service worker fetch at UAT; if it fails there, the fallback is the alternative on the vet list.
 
 ## Privacy and security
 
