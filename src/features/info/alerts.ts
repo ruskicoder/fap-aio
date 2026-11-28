@@ -83,17 +83,21 @@ export async function alertCoursera(warnings: CourseraWarning[]): Promise<number
   return n
 }
 
-/** Coursera check from cached pages only: no FAP request. */
-export async function checkCoursera(now = Date.now()): Promise<number> {
+/** Coursera warnings from cached pages only (no FAP request): the term courses, the synced exams, the rubric. */
+export async function courseraWarnings(now = Date.now()): Promise<CourseraWarning[]> {
   const tc = await peek<TermCourses>(GRADES_TERM_COURSES)
   const exams = (await read('exams'))?.exams ?? []
-  if (!tc || !exams.length) return 0
+  if (!tc || !exams.length) return []
   const courses = tc.value.courses.map((c) => ({ courseId: c.id, code: c.code }))
   const codes = [...new Set(courses.map((c) => c.code).filter((c): c is string => !!c))]
   const r = codes.length ? await dataClient().rules(codes) : null
   const rules = r?.ok ? r.value.subjects : {}
   const done = (await readInfoUser()).courseraDone
-  return alertCoursera(courseraDue(courses, exams, rules, done, now))
+  return courseraDue(courses, exams, rules, done, now)
+}
+
+export async function checkCoursera(now = Date.now()): Promise<number> {
+  return alertCoursera(await courseraWarnings(now))
 }
 
 /** Attendance check from cached pages only: each current-term course at warning or worse, once per level (R4.4). */

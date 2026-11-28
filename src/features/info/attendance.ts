@@ -56,16 +56,16 @@ const defaultRules: Rules = async (codes) => {
  * Each current-term course whose attendance is cached, with its risk (R4.2, R4.3) against the syllabus
  * requirement (80 % when the rubric has none). Past terms never count, so Record reads raise no alert.
  */
-export async function currentRisks(rules: Rules = defaultRules): Promise<CourseRisk[]> {
+/** The cached attendance of each current-term course, in FAP's course order; courses not read yet are left out. */
+export async function currentAttendance(): Promise<{ ref: CourseRef; attendance: CourseAttendance; fetchedAt: number }[]> {
   const term = await currentAttendanceTerm()
-  if (!term) return []
-  const cache = await readStore(`cache:${INFO_ATTENDANCE}`)
-  if (!cache) return []
-  const read = await Promise.all(term.courses.map(async (ref) => ({ ref, c: await peek<AttendanceSheet>(INFO_ATTENDANCE, { termId: ref.termId, courseId: ref.id }) })))
-  const withSheet = read.filter((x): x is { ref: CourseRef; c: { value: AttendanceSheet; fetchedAt: number } } => !!x.c && x.c.value.counts.total > 0)
-  const byCode = await rules([...new Set(withSheet.map((x) => x.ref.code).filter((c): c is string => !!c))])
-  return withSheet.map(({ ref, c }) => {
-    const attendance = courseAttendance(ref, c.value)
-    return { ref, attendance, fetchedAt: c.fetchedAt, risk: attendanceRisk(attendance, ref.code ? byCode[ref.code] ?? null : null) }
-  })
+  if (!term || !(await readStore(`cache:${INFO_ATTENDANCE}`))) return []
+  const all = await Promise.all(term.courses.map(async (ref) => ({ ref, c: await peek<AttendanceSheet>(INFO_ATTENDANCE, { termId: ref.termId, courseId: ref.id }) })))
+  return all.flatMap(({ ref, c }) => (c ? [{ ref, attendance: courseAttendance(ref, c.value), fetchedAt: c.fetchedAt }] : []))
+}
+
+export async function currentRisks(rules: Rules = defaultRules): Promise<CourseRisk[]> {
+  const list = (await currentAttendance()).filter((x) => x.attendance.total > 0)
+  const byCode = await rules([...new Set(list.map((x) => x.ref.code).filter((c): c is string => !!c))])
+  return list.map((x) => ({ ...x, risk: attendanceRisk(x.attendance, x.ref.code ? byCode[x.ref.code] ?? null : null) }))
 }

@@ -50,7 +50,7 @@ Compacted on 2026-10-22 from 21 to 12 subtasks with no requirement dropped; the 
   - _Requirements: platform R6.1, R6.4, R6.5_
 
 - [ ] 5. [INF-5] Info views and integrations
-- [ ] 5.1 [INF-5.1] Build the Lecturers and News views and register providers
+- [x] 5.1 [INF-5.1] Build the Lecturers and News views and register providers
   - Info, Lecturers: shortcode, both addresses with copy and mail-to, subjects and groups, last session date, the shortcode explanation, notes and display names.
   - Info, News: news and documents lists, read marking and unread counts, filters by family group and priority, deadlines with days left, opening FAP detail pages; virtualized.
   - Today providers `attendanceRisk`, `newsP1`, `courseraDue`.
