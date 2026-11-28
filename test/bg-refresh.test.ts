@@ -76,11 +76,13 @@ const ok = (cached = false) => ({ ok: true as const, value: null, fetchedAt: NOW
 
 function deps(over: Partial<CycleDeps> & { fail?: Record<string, import('../src/content/fap/access').FapError> } = {}) {
   const calls: string[] = []
+  const forced: string[] = []
   const analyze = vi.fn(async () => {})
   const d: CycleDeps = {
     now: () => NOW,
-    read: async (id, params = {}) => {
+    read: async (id, params = {}, force = false) => {
       calls.push(params.courseId ? `${id}:${params.courseId}` : params.id ? `${id}:${params.id}` : id)
+      if (force) forced.push(id)
       const e = over.fail?.[id]
       if (e) return { ok: false, error: e }
       return ok(id === 'grades.attendanceTerm')
@@ -89,7 +91,7 @@ function deps(over: Partial<CycleDeps> & { fail?: Record<string, import('../src/
     analyze,
     ...over,
   }
-  return { d, calls, analyze }
+  return { d, calls, analyze, forced }
 }
 
 describe('refresh cycle', () => {
@@ -100,6 +102,7 @@ describe('refresh cycle', () => {
     expect(a.calls).toEqual(['info.unread', 'info.news', 'exam.list', 'grades.attendanceTerm', 'grades.attendance:c0', 'grades.attendance:c1', 'grades.attendance:c2'])
     expect([r1.outcome, r1.requests]).toEqual(['done', BG_MAX_REQUESTS])
     expect(a.analyze).toHaveBeenCalledOnce()
+    expect(a.forced).toEqual(['info.unread', 'info.news']) // every cycle, whatever the cache age
     const b = deps()
     await runCycle(b.d)
     expect(b.calls.slice(4)).toEqual(['grades.attendance:c3', 'grades.attendance:c4', 'grades.attendance:c0'])
@@ -159,7 +162,7 @@ describe('refresh cycle', () => {
     expect(b.calls.slice(0, 2)).toEqual(['info.unread', 'exam.list'])
     const busy = deps({ fail: { 'info.unread': { kind: 'network', message: BUDGET_BUSY } } })
     const r = await runCycle(busy.d)
-    expect([r.outcome, busy.calls]).toEqual(['busy', ['info.unread']])
+    expect([r.outcome, r.requests, busy.calls]).toEqual(['busy', 0, ['info.unread']])
   })
 })
 

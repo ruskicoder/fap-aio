@@ -40,15 +40,15 @@ type Step = { source: string; params?: Params; run: () => Promise<SourceResult<u
 
 export interface CycleDeps {
   now: () => number
-  /** Reads a registry source as a background read. */
-  read: (id: string, params?: Params) => Promise<SourceResult<unknown>>
+  /** Reads a registry source as a background read; `force` skips a fresh cache. */
+  read: (id: string, params?: Params, force?: boolean) => Promise<SourceResult<unknown>>
   exams: () => Promise<{ ok: true } | { ok: false; error: FapError }>
   analyze: () => Promise<void>
 }
 
 const defaultDeps: CycleDeps = {
   now: () => Date.now(),
-  read: (id, params = {}) => read(id, params, BG),
+  read: (id, params = {}, force = false) => read(id, params, { ...BG, force }),
   exams: () => syncExams(Date.now(), BG),
   analyze: async () => { await Promise.all([checkAttendance(), checkNews(), checkCoursera()].map((p) => p.catch(() => 0))) },
 }
@@ -68,7 +68,9 @@ export async function runCycle(deps: CycleDeps = defaultDeps): Promise<CycleRepo
     if (layoutChanged.has(s.source)) return true
     if (report.requests >= BG_MAX_REQUESTS) return false
     const r = await s.run()
-    if (!(r.ok && 'cached' in r && r.cached)) { report.requests++; lastRequestAt = deps.now() }
+    // A fresh cache and a read the budget turned away made no FAP request.
+    const noRequest = r.ok ? 'cached' in r && !!r.cached : r.error.kind === 'network' && r.error.message === BUDGET_BUSY
+    if (!noRequest) { report.requests++; lastRequestAt = deps.now() }
     if (r.ok) { report.read.push(s.source); return true }
     report.failed.push(s.source)
     const e = r.error
@@ -82,8 +84,9 @@ export async function runCycle(deps: CycleDeps = defaultDeps): Promise<CycleRepo
   }
 
   const plan: Step[] = [
-    { source: INFO_UNREAD, run: () => deps.read(INFO_UNREAD) },
-    { source: INFO_NEWS, run: () => deps.read(INFO_NEWS) },
+    // Read every cycle, whatever the cache age (R8.2).
+    { source: INFO_UNREAD, run: () => deps.read(INFO_UNREAD, {}, true) },
+    { source: INFO_NEWS, run: () => deps.read(INFO_NEWS, {}, true) },
     { source: 'exam.list', run: async () => { const r = await deps.exams(); return r.ok ? { ok: true, value: null, fetchedAt: deps.now() } : r } },
   ]
   let go = true
