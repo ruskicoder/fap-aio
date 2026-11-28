@@ -10,6 +10,7 @@ import { installPermissions } from './permissions'
 import { installDiagnostics } from './diagnostics'
 import { installReminders } from './reminders'
 import { installKeepAlive } from './keepalive'
+import { installBgRefresh } from './bg-refresh'
 import { installDataChannel } from './data-channel'
 import { installEditorWindow } from './editor-window'
 import { installPrintWindow } from './print-window'
@@ -27,6 +28,7 @@ installPermissions()
 installDiagnostics()
 installReminders()
 installKeepAlive()
+installBgRefresh()
 installDataChannel()
 installEditorWindow()
 installPrintWindow()

@@ -188,8 +188,8 @@ export class SyncEngine {
 export const engine = new SyncEngine()
 
 /** `/ExamSchedule` into the `exams` store (R7.1 to R7.3). */
-export async function syncExams(now = Date.now()): Promise<ExamOutcome> {
-  const r = await readSource<Exam[]>(EXAM_LIST, {}, { force: true })
+export async function syncExams(now = Date.now(), opts: { priority?: 'user' | 'background'; maxWaitMs?: number } = {}): Promise<ExamOutcome> {
+  const r = await readSource<Exam[]>(EXAM_LIST, {}, { force: true, ...opts })
   if (!r.ok) return r
   let counts = { added: 0, updated: 0, total: 0 }
   await update('exams', (old) => {

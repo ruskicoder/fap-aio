@@ -49,14 +49,14 @@ export async function peek<T>(id: string, params: Params = {}): Promise<{ value:
   return e ? { value: e.value as T, fetchedAt: e.fetchedAt } : null
 }
 
-export async function read<T>(id: string, params: Params = {}, opts: { force?: boolean; priority?: Priority } = {}): Promise<SourceResult<T>> {
+export async function read<T>(id: string, params: Params = {}, opts: { force?: boolean; priority?: Priority; maxWaitMs?: number } = {}): Promise<SourceResult<T>> {
   const def = defs.get(id) as SourceDef<T> | undefined
   if (!def) throw new Error(`unknown source ${id}`)
   if (!opts.force) {
     const c = await peek<T>(id, params)
     if (c && Date.now() - c.fetchedAt < def.cacheTtlMs) return { ok: true, value: c.value, fetchedAt: c.fetchedAt, cached: true }
   }
-  const get = { partial: def.partial, source: id, priority: opts.priority ?? 'user' as Priority }
+  const get = { partial: def.partial, source: id, priority: opts.priority ?? 'user' as Priority, ...(opts.maxWaitMs !== undefined ? { maxWaitMs: opts.maxWaitMs } : {}) }
   const r = def.json ? await queuedGetJson<unknown>(def.route(params), get) : await queuedGet(def.route(params), get)
   if (!r.ok) return r
   let value: T

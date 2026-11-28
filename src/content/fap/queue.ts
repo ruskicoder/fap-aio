@@ -37,14 +37,19 @@ export class FapQueue {
   stop(): void { this.set({ stopped: true, waiting: null }) }
   resume(): void { this.set({ stopped: false }) }
 
-  run<T>(priority: Priority, source: string, fn: () => Promise<FapResult<T>>): Promise<FapResult<T>> {
+  /**
+   * Queues one request. `maxWaitMs` bounds a budget wait: a longer wait gives up with a network error
+   * (`request budget busy`) instead of holding this tab's queue, so a background read never stalls the
+   * user's reads queued behind it (background refresh, info R8.3).
+   */
+  run<T>(priority: Priority, source: string, fn: () => Promise<FapResult<T>>, maxWaitMs = Infinity): Promise<FapResult<T>> {
     this.set({ pending: this.state.pending + 1 })
-    const job = this.chain.then(() => this.exec(priority, source, fn))
+    const job = this.chain.then(() => this.exec(priority, source, fn, maxWaitMs))
     this.chain = job.catch(() => {})
     return job.finally(() => this.set({ pending: this.state.pending - 1 }))
   }
 
-  private async exec<T>(priority: Priority, source: string, fn: () => Promise<FapResult<T>>): Promise<FapResult<T>> {
+  private async exec<T>(priority: Priority, source: string, fn: () => Promise<FapResult<T>>, maxWaitMs: number): Promise<FapResult<T>> {
     const stopped: FapResult<T> = { ok: false, error: { kind: 'challenge' } }
     for (;;) {
       if (this.state.stopped) return stopped
@@ -63,6 +68,7 @@ export class FapQueue {
         return result
       }
       if (a.kind === 'challenge') { this.stop(); return stopped }
+      if (a.retryAfterMs > maxWaitMs) return { ok: false, error: { kind: 'network', message: BUDGET_BUSY } }
       this.set({ waiting: { remaining: a.remaining, retryAfterMs: a.retryAfterMs, until: Date.now() + a.retryAfterMs } })
       await sleep(a.retryAfterMs)
     }
@@ -70,6 +76,8 @@ export class FapQueue {
 }
 
 export const queue = new FapQueue()
+/** The network message of a read that gave up because the budget asked it to wait longer than allowed. */
+export const BUDGET_BUSY = 'request budget busy'
 
 let wired = false
 /** Listens for the service worker's stop and resume broadcasts. */
@@ -80,12 +88,12 @@ export function wireQueue(q: FapQueue = queue): void {
   onMessage('reads.resume', () => q.resume())
 }
 
-export interface QueuedOpts extends GetOpts { priority?: Priority; source: string }
+export interface QueuedOpts extends GetOpts { priority?: Priority; source: string; maxWaitMs?: number }
 
 export function queuedGet(path: string, opts: QueuedOpts): Promise<FapResult<Document>> {
-  return queue.run(opts.priority ?? 'user', opts.source, () => fapGet(path, opts))
+  return queue.run(opts.priority ?? 'user', opts.source, () => fapGet(path, opts), opts.maxWaitMs)
 }
 
 export function queuedGetJson<T = unknown>(path: string, opts: QueuedOpts): Promise<FapResult<T>> {
-  return queue.run(opts.priority ?? 'user', opts.source, () => fapGetJson<T>(path, opts))
+  return queue.run(opts.priority ?? 'user', opts.source, () => fapGetJson<T>(path, opts), opts.maxWaitMs)
 }
