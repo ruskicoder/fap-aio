@@ -7,6 +7,7 @@ import { ModeGuard } from './mode'
 import { parseActive, resolveStyle, type AppearanceActive } from './state'
 import { startTweaks, type Tweaks } from './layout/tweaks'
 import { startClassic, type Classic } from './layout/classic/controller'
+import { startDock, type Dock } from './layout/dock'
 import { PREVIEW_EVENT, readPreview, type Preview } from './preview'
 
 export const SAFE_CLASS = 'fap-aio-safe'
@@ -18,6 +19,8 @@ export interface Appearance {
   tweaks: Tweaks
   /** Classic layout (R6), independent of the theme and of FAP default. */
   classic: Classic
+  /** Page narrowing while the panel is docked (panel-ux R1.5), independent of the theme and of FAP default. */
+  dock: Dock
   /** Applies a state now (used on load, on storage change and on a colour-scheme change). */
   render(state: AppearanceActive): void
   ready: Promise<void>
@@ -66,6 +69,7 @@ export function startAppearance(doc: Document = document, win: Window = window):
   const first = (v: unknown) => { if (!changed) render(parseActive(v)) }
   const tweaks = startTweaks(pipeline, doc, win)
   const classic = startClassic(pipeline, doc)
+  const dock = startDock(pipeline, doc, win)
   const ready = Promise.all([read('appearance.active').then(first, () => first(null)), tweaks.ready, classic.ready]).then(() => undefined)
-  return { pipeline, mode, tweaks, classic, render, ready }
+  return { pipeline, mode, tweaks, classic, dock, render, ready }
 }

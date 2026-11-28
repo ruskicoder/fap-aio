@@ -51,7 +51,7 @@ Compacted on 2026-10-22 from 20 to 14 subtasks with no requirement dropped; the 
   - `layout/tweaks.ts`: fragments toggled by `fap-aio-compact`, `fap-aio-wide` and `fap-aio-sticky` classes on `html`; measured sticky offset updated on resize; settings off by default in the Appearance section.
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
 
-- [ ] 7. [APP-7] Classic FAP layout
+- [x] 7. [APP-7] Classic FAP layout
 - [x] 7.1 [APP-7.1] Build the patch framework and wire the Classic setting
   - Reversible `Patch` (`hide`, `move`, `insert`) with a log reverted in reverse order; a `MutationObserver` re-applies patches after partial swaps.
   - The Classic setting turns on or off without reload, independent of the theme.
@@ -64,13 +64,15 @@ Compacted on 2026-10-22 from 20 to 14 subtasks with no requirement dropped; the 
 - [x] 7.3 [APP-7.3] Build classic report pages and timetable cards
   - Term tab strip and course card list driving FAP's own selects (`change` with `bubbles: true`); selects hidden visually but focusable; timetable cells styled as cards by attendance status.
   - _Requirements: 6.6, 6.7_
-- [ ] 7.4 [APP-7.4] Build the classic top navigation and centred column
+- [x] 7.4 [APP-7.4] Build the classic top navigation and centred column
   - `classic-menu.ts` from `route-map.md` joined with FAP sidebar links (labels from FAP, missing routes dropped), shadow-rooted top bar with logo, "Academic Portal", dropdown groups, campus badge and user menu; sidebar hidden by class; centred fixed-width column.
   - _Requirements: 6.2, 6.3, 6.4, 6.9; Gate: G-SELECTORS_
 
-- [ ] 8. [APP-8] Visual regression checks
-- [ ] 8.1 [APP-8.1] Add Playwright screenshot tests
-  - Serve the anonymized page fixtures locally with FAP's stylesheets, copied for the test run into the git-ignored `ignore/fap-styles/` and never committed; screenshot each preset and the Classic layout; skip with a notice when the stylesheets are absent; a review step in the release checklist.
+- [x] 8. [APP-8] Visual regression checks
+- [x] 8.1 [APP-8.1] Add Playwright screenshot tests
+  - Serve the anonymized page fixtures locally; screenshot FAP default, each preset, the Classic layout and the docked page narrowing; compare with committed baselines of the fixture pages within a small pixel tolerance, refreshed as `docs/80-guides/visual-regression.md` describes.
+  - A second run with FAP's stylesheets, copied for the test run into the git-ignored `ignore/fap-styles/` and never committed, keeps its baselines in `ignore/`; it is skipped with a notice when the stylesheets are absent. A review step in the release checklist.
+  - Revised 2026-11-29: committed fixture baselines added (owner instruction for session B); the earlier text is in `.deprecated/2026-11-29-tasks.md`.
   - _Requirements: 2.3, 2.4, 6.2; platform R7.6_
 
 - [x] 9. [APP-9] Dark theme contrast

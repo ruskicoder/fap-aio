@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { installFakeChrome, type FakeChrome } from './helpers/fake-chrome'
 import { bottomRight, clampDockWidth, clampFloating, moveRect, resizeRect } from '../src/content/panel/geometry'
 import { DOCK_CLASS, setPageDock } from '../src/content/panel/page-dock'
+import { StylePipeline, THEME_LAYERS } from '../src/features/appearance/pipeline'
+import { dockCss, startDock } from '../src/features/appearance/layout/dock'
 import { provideSyncAll, resetSyncAll, runSyncAll } from '../src/content/panel/actions'
 import { StatusStrip, ViewStatusStrip, stampText } from '../src/content/panel/StatusStrip'
 import { SettingsView } from '../src/content/panel/SettingsView'
@@ -49,17 +51,79 @@ describe('geometry', () => {
   })
 })
 
-describe('page narrowing', () => {
-  it('adopts one stylesheet and toggles the class and width', () => {
-    const before = document.adoptedStyleSheets.length
-    setPageDock(420)
-    setPageDock(380)
-    expect(document.adoptedStyleSheets.length).toBe(before + 1)
-    expect(document.documentElement.classList.contains(DOCK_CLASS)).toBe(true)
-    expect(document.documentElement.style.getPropertyValue('--fap-aio-dock-w')).toBe('380px')
-    expect(document.querySelectorAll('style')).toHaveLength(0)
-    setPageDock(null)
+describe('page narrowing through the dock layer (PNL-4.2)', () => {
+  const running: { stop(): void }[] = []
+  afterEach(() => { for (const d of running.splice(0)) d.stop() })
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r(0)))
+  const JIDOX = '<div class="wrapper"><div class="navbar-custom"></div><div class="content-page"></div><footer class="footer"></footer></div>'
+  const sheetTexts = () => document.adoptedStyleSheets.map((s) => [...s.cssRules].map((r) => r.cssText).join('\n'))
+
+  it('narrows body, top bar and footer by the width, one sheet updated once per frame', async () => {
+    document.adoptedStyleSheets = []
+    document.body.innerHTML = JIDOX
+    const p = new StylePipeline(document)
+    const dock = startDock(p, document, window)
+    running.push(dock)
+    const answers = [setPageDock(420), setPageDock(380)]
+    expect(answers.map((a) => a?.narrowed)).toEqual([true, true])
+    // Nothing is written before the frame; then only the last width counts.
     expect(document.documentElement.classList.contains(DOCK_CLASS)).toBe(false)
+    await frame()
+    expect(document.documentElement.classList.contains(DOCK_CLASS)).toBe(true)
+    expect(document.adoptedStyleSheets).toHaveLength(1)
+    const css = sheetTexts()[0]!
+    expect(css).toContain('--fap-aio-dock-w: 380px')
+    expect(css).toMatch(/html\.fap-aio-docked body \{ margin-right: var\(--fap-aio-dock-w\) !important; \}/)
+    expect(css).toMatch(/html\.fap-aio-docked \.navbar-custom, ?html\.fap-aio-docked \.footer \{ right: var\(--fap-aio-dock-w\) !important; \}/)
+    expect(document.querySelectorAll('style')).toHaveLength(0)
+    expect(document.documentElement.getAttribute('style')).toBeNull()
+    setPageDock(null)
+    await frame()
+    expect(document.documentElement.classList.contains(DOCK_CLASS)).toBe(false)
+    expect(document.adoptedStyleSheets).toHaveLength(0)
+    dock.stop()
+  })
+
+  it('keeps the dock layer under FAP default, which clears only the theme layers', async () => {
+    document.adoptedStyleSheets = []
+    document.body.innerHTML = JIDOX
+    const p = new StylePipeline(document)
+    const dock = startDock(p, document, window)
+    running.push(dock)
+    setPageDock(400)
+    await frame()
+    for (const l of THEME_LAYERS) p.set(l, null)
+    p.apply()
+    expect(p.get('dock')).toBe(dockCss(400))
+    expect(document.adoptedStyleSheets).toHaveLength(1)
+    dock.stop()
+    expect(document.documentElement.classList.contains(DOCK_CLASS)).toBe(false)
+  })
+
+  it('does not narrow and names the missing targets when FAP layout changed', async () => {
+    document.adoptedStyleSheets = []
+    document.body.innerHTML = '<div class="wrapper"><div class="content-page"></div></div>'
+    const p = new StylePipeline(document)
+    const dock = startDock(p, document, window)
+    running.push(dock)
+    expect(setPageDock(400)).toEqual({ width: 400, narrowed: false, missing: ['.navbar-custom'] })
+    await frame()
+    expect(document.documentElement.classList.contains(DOCK_CLASS)).toBe(false)
+    expect(p.get('dock')).toBeNull()
+    dock.stop()
+  })
+
+  it('answers null when the dock layer is not running, and ignores widths that are not numbers', async () => {
+    document.body.innerHTML = JIDOX
+    expect(setPageDock(400)).toBeNull()
+    const p = new StylePipeline(document)
+    const dock = startDock(p, document, window)
+    running.push(dock)
+    document.dispatchEvent(new CustomEvent('fap-aio:dock', { detail: '400px;}body{display:none' }))
+    await frame()
+    expect(p.get('dock')).toBeNull()
+    expect(dock.state()).toEqual({ width: null, narrowed: false, missing: [] })
+    dock.stop()
   })
 })
 

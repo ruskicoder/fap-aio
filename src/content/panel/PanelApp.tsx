@@ -91,11 +91,16 @@ export function PanelApp({ initial, host, version = '', children, status, syncin
     host.style.setProperty('height', docked && !state.collapsed ? '100vh' : `${r.height}px`)
   }, [host, vp, state.collapsed, state.floating, docked, drawer, dockW, tabTop])
 
-  // Narrow the page while docked (R1.5), not in the drawer (R1.9), not when the user chose cover.
+  // Narrow the page while docked (R1.5), not in the drawer (R1.9), not when the user chose cover. The
+  // appearance pipeline's dock layer does the narrowing; when it cannot (FAP's layout changed), the panel
+  // covers the page and says so (PNL-4.2, overlay fallback).
+  const [uncovered, setUncovered] = useState(true)
   useEffect(() => {
-    setPageDock(docked && !state.collapsed && !drawer && !cover ? dockW : null)
+    const narrow = docked && !state.collapsed && !drawer && !cover
+    const answer = setPageDock(narrow ? dockW : null)
+    setUncovered(!narrow || !!answer?.narrowed)
   }, [docked, state.collapsed, drawer, cover, dockW])
-  useEffect(() => () => setPageDock(null), [])
+  useEffect(() => () => { setPageDock(null) }, [])
 
   useEffect(() => {
     const onResize = () => {
@@ -210,6 +215,11 @@ export function PanelApp({ initial, host, version = '', children, status, syncin
         <button type="button" aria-label="Settings" title="Settings" className={btn} onClick={onSettings}><Icon name="settings" /></button>
         <button type="button" aria-label="Minimize panel" title="Minimize" className={btn} onClick={collapse}><Icon name="minus" /></button>
       </header>
+      {!uncovered && (
+        <p role="status" className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          FAP's page layout has changed, so the docked panel covers the right side of the page. Undock or minimize the panel to see that part.
+        </p>
+      )}
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       {status}
       {overlay}
