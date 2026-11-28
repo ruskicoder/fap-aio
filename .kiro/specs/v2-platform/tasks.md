@@ -100,13 +100,13 @@ Compacted on 2026-10-22 from 33 to 21 subtasks with no requirement dropped; the 
   - `permissions.onRemoved` turns off reminders and alert notifications (`notifications`) or live FLM read (FLM host) and pushes an alert with the reason; a `notify` handler mirrors alerts only when the kind is enabled and the permission is held.
   - _Requirements: 1.3, 1.4, 1.6, 1.7; panel-ux R6.5_
 
-- [ ] 9. [PLT-9] Live FLM read
+- [x] 9. [PLT-9] Live FLM read
 - [x] 9.1 [PLT-9.1] Write the FLM cookie probe and port the FLM parser
   - A development-only service worker command (`dev.flmProbe`, compiled out of production builds) that fetches the FLM syllabus search route and reports whether the response is signed in; the owner runs it in gate G-FLM-COOKIE, and the result (decision D-1) picks the path for 9.2.
   - TypeScript port of the detail parsing in `tools/flm-scraper/flm-scraper.js`, run on `flm.parse` in a FAP tab; results stored in `overrides` with `fetchedAt`; overrides overtaken by a newer channel or packaged syllabus are deleted during indexing; a remove action.
   - Parity test: the port and the reference tool give the same entry for a saved detail page under `ignore/flm/` (skips without it).
   - _Requirements: 6.3, 6.5, 6.6_
-- [ ] 9.2 [PLT-9.2] Implement `flm.refresh`
+- [x] 9.2 [PLT-9.2] Implement `flm.refresh`
   - Permission check and request, search then detail GET 2.5 s apart on the path chosen in D-1 (service worker fetch, or a content-script fallback that needs `scripting` and owner approval), sign-in detection with the "Sign in to FLM to refresh syllabi" prompt and link.
   - _Gate: G-FLM-COOKIE_
   - _Requirements: 6.1, 6.2, 6.3, 6.4_

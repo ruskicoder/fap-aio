@@ -123,7 +123,7 @@ describe('development FLM probe', () => {
     expect(signedIn).toMatchObject({ permission: true, status: 200, finalPath: '/gui/role/student/SyllabusManagement', signedIn: true })
     const out = await flmProbe((async () => res('https://flm.fpt.edu.vn/Account/Login', '<form>')) as unknown as typeof fetch)
     expect(out).toMatchObject({ signedIn: false, finalPath: '/Account/Login' })
-    expect(out.note).toContain('background tab fallback')
+    expect(out.note).toContain('sign in to FLM')
   })
 
   it('is registered in development builds only', async () => {

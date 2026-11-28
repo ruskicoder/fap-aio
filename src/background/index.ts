@@ -15,6 +15,7 @@ import { installEditorWindow } from './editor-window'
 import { installPrintWindow } from './print-window'
 import { installOverrides } from './data/overrides'
 import { installFlmProbe } from './flm-probe'
+import { installFlmRefresh } from './flm-refresh'
 
 registerMigrationSteps()
 installRouter()
@@ -32,6 +33,7 @@ installEditorWindow()
 installPrintWindow()
 installOverrides()
 installFlmProbe()
+installFlmRefresh()
 
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === 'update') void runMigrations()

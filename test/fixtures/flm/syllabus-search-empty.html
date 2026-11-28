@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Synthetic FLM syllabus search page, signed in, for a code FLM does not know (keyword ZZZ999): the
+     student menu and the search form, no result table. The live shape of an empty result is owed at UAT. -->
+<html lang="en"><head><meta charset="utf-8"><title>Syllabus Management</title></head><body>
+<nav class="navbar">
+  <a href="/gui/role/student/ListCurriculum">View Curriculum</a>
+  <a href="/gui/role/student/SyllabusManagement">View Syllabus</a>
+  <a href="/gui/tool/AllPrequisiteSubject.aspx">Show Learning Path of a Subject</a>
+  <span>User's role: Student</span>
+  <a href="/Logout.aspx">Sign out</a>
+</nav>
+<form method="get" action="/gui/role/student/SyllabusManagement">
+  <select name="searchOn"><option selected>Code</option><option>Name</option></select>
+  <input name="keyword" value="ZZZ999"><button type="submit">Search</button>
+</form>
+<p>No syllabus found.</p>
+</body></html>
