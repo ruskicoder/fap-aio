@@ -2,13 +2,12 @@
 // grades. Pure: no DOM, no storage. The 4-point GPA runs GpaEngine on mapped grades, so counting,
 // exclusions and semester order stay exactly those of the 10-point GPA (R13.3).
 //
-// Letter bands: Vietnam's Circular 08/2021/TT-BGDĐT, Regulation on undergraduate education (Quy chế đào
-// tạo trình độ đại học), articles on course grading and on term and cumulative results: A 8.5 to 10,
-// B 7.0 to 8.4, C 5.5 to 6.9, D 4.0 to 5.4, F below 4.0, converted for GPA as A 4, B 3, C 2, D 1, F 0.
-// The official text could not be opened from the build environment on 2026-11-22 (vbpl.vn, moet.gov.vn
-// and thuvienphapluat.vn unreachable); this is the common five-band table that secondary legal summaries
-// state for the circular (for example luatvietnam.vn, "Cách quy đổi điểm hệ 10 sang hệ 4"). Institutions
-// may add finer levels such as A+ or B+; FAP-AIO keeps the five base levels. A check is on the vet list.
+// Source: Vietnam's Circular 08/2021/TT-BGDĐT, Regulation on undergraduate education (Quy chế đào tạo
+// trình độ đại học). Article 9 (course grading) sets the letter bands: A 8.5 to 10.0, B 7.0 to 8.4,
+// C 5.5 to 6.9, D 4.0 to 5.4, F below 4.0. Article 10 (term and cumulative results) converts the letters
+// for the GPA: A to 4, B to 3, C to 2, D to 1, F to 0. The owner's session checked both articles against
+// the official text on 2026-11-22. Article 9 lets institutions add finer levels such as A+ or B+;
+// FAP-AIO keeps the five base levels.
 import { computeGpa, type GpaInput, type GpaResult } from './gpa'
 
 export type GpaScale = '10' | '4'
