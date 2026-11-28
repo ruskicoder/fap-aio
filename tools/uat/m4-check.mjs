@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // M4 browser check (conventions rule 10) without live FAP: the M3 check (tools/uat/m3-check.mjs) with the
 // M4 screens: the Theme view (preview, apply, FAP default), the theme editor and the CSS editor window, the
-// compact, wide and sticky switches, and the Classic layout on the home and grade pages. The Classic top
-// navigation (APP-7.4) waits on G-SELECTORS and is not checked; the timetable cards need FAP's own partial
-// loader, which the fixture server does not run, so the unit tests cover them.
+// compact, wide and sticky switches, and the Classic layout on the home and grade pages. The timetable cards
+// need FAP's own partial loader, which the fixture server does not run, so the unit tests cover them.
+// Added 2026-11-29 (session B, G-SELECTORS waived until UAT): the Classic top navigation and centred column
+// (APP-7.4: bar in FAP's top bar, sidebar hidden, groups open and close, Menu button at 900 px, 1140 px
+// column, sidebar back when Classic is off) and the dock layer (PNL-4.2: narrowing through an adopted sheet,
+// a resize drag carried to the page, the covered-page notice on a page without FAP's top bar).
 // Added 2026-11-22: each dark preset (fix F-24) with screenshots and text contrast of the welcome, Today and
 // Settings; the sticky Settings tabs at 320 px (fix F-23); the capstone card in Info (INF-7.1).
 // GRD-7 (2026-11-22) adds the
@@ -56,6 +59,8 @@ function route(url) {
   const u = new URL(url)
   const p = u.pathname.replace(/\/$/, '') || '/'
   if (p === '/' || p === '/Home') return [200, 'text/html', file('home.html')]
+  // PNL-4.2: the home page as if FAP had renamed its top bar, so the dock layer cannot narrow the page.
+  if (p === '/uat/no-topbar') return [200, 'text/html', file('home.html').replaceAll('navbar-custom', 'navbar-renamed')]
   if (p === '/WeeklyTimetable') return [200, 'text/html', file('timetable.html')]
   if (p === '/WeeklyTimetable/WeekPartial') {
     const ref = u.searchParams.get('referenceDate') || today
@@ -86,8 +91,11 @@ function route(url) {
 }
 
 // ---- CDP over a pipe ------------------------------------------------------------------------
-const chrome = spawn('/usr/bin/google-chrome', [
-  '--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
+// CHROME_BIN picks the browser (for example Chrome for Testing); root needs --no-sandbox to start Chrome.
+const chromeBin = process.env.CHROME_BIN || '/usr/bin/google-chrome'
+const rootOnly = process.getuid?.() === 0 ? ['--no-sandbox'] : []
+const chrome = spawn(chromeBin, [
+  ...rootOnly, '--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
   `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-gpu',
   '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-features=OptimizationHints,MediaRouter',
   '--safebrowsing-disable-auto-update', '--metrics-recording-only', '--window-size=1440,900', 'about:blank',
@@ -157,6 +165,40 @@ const click = async (sel, text) => {
 }
 const panelBox = () => ev(`(() => { const r = document.getElementById('fap-aio-root'); if (!r) return null; const p = r.shadowRoot.querySelector('[aria-label="FAP-AIO"]') ?? r; const b = p.getBoundingClientRect(); return { left: b.left, top: b.top, w: b.width, h: b.height } })()`)
 const shadowText = () => ev(`document.getElementById('fap-aio-root')?.shadowRoot?.textContent ?? ''`)
+const drag = async (x0, y0, x1, y1) => {
+  await mouse('mouseMoved', x0, y0, 0)
+  await mouse('mousePressed', x0, y0)
+  for (let i = 1; i <= 8; i++) await mouse('mouseMoved', x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * i) / 8)
+  await mouse('mouseReleased', x1, y1, 0)
+  await sleep(400)
+}
+// The minimized edge tab; its name carries the unread count ("Open FAP-AIO panel, 3 unread alerts").
+const openPanel = async () => {
+  const b = await ev(`(() => { const el = [...(document.getElementById('fap-aio-root')?.shadowRoot?.querySelectorAll('button') ?? [])].find((e) => (e.getAttribute('aria-label') ?? '').startsWith('Open FAP-AIO panel')); if (!el) return null; const x = el.getBoundingClientRect(); return { x: x.x + x.width / 2, y: x.y + x.height / 2 } })()`)
+  if (!b) return false
+  await mouse('mouseMoved', b.x, b.y, 0)
+  await mouse('mousePressed', b.x, b.y)
+  await mouse('mouseReleased', b.x, b.y, 0)
+  await sleep(500)
+  return true
+}
+const key = async (k, code, vk) => {
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk }, S)
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk }, S)
+  await sleep(300)
+}
+// The Classic top navigation's shadow root (APP-7.4); `body` runs with `h` (host) and `r` (root) in scope.
+const navEv = (body) => ev(`(() => { const h = document.querySelector('[data-fap-aio-classic="classic-topnav"]'); const r = h?.shadowRoot; if (!r) return null; ${body} })()`)
+const navClick = async (text) => {
+  const b = await navEv(`const el = [...r.querySelectorAll('button')].find((e) => e.textContent.trim() === ${JSON.stringify(text)} && e.offsetParent); if (!el) return null; const x = el.getBoundingClientRect(); return { x: x.x + x.width / 2, y: x.y + x.height / 2 }`)
+  if (!b) throw new Error(`not found in the Classic bar: ${text}`)
+  await mouse('mouseMoved', b.x, b.y, 0)
+  await mouse('mousePressed', b.x, b.y)
+  await mouse('mouseReleased', b.x, b.y, 0)
+  await sleep(400)
+}
+// The open list of the Classic bar: its links, whether any is cut off by the visible page, and the focused element.
+const navOpen = () => navEv(`const b = [...r.querySelectorAll('button[aria-expanded="true"]')][0]; if (!b) return { open: null, focus: r.activeElement?.textContent?.trim() ?? null }; const p = r.getElementById(b.getAttribute('aria-controls')); const vw = document.documentElement.clientWidth; const links = [...p.querySelectorAll('a')]; return { open: b.textContent.trim(), links: links.map((a) => a.textContent.trim()), heads: [...p.querySelectorAll('h3')].map((x) => x.textContent), clipped: links.filter((a) => { const x = a.getBoundingClientRect(); return x.right > vw + 0.5 || x.left < -0.5 || a.scrollWidth > a.clientWidth + 1 }).map((a) => a.textContent.trim()), focus: r.activeElement?.textContent?.trim() ?? null, inView: p.getBoundingClientRect().bottom <= innerHeight + 0.5, scrolls: p.scrollHeight > p.clientHeight }`)
 
 async function main() {
   const { id } = await send('Extensions.loadUnpacked', { path: join(root, 'dist') })
@@ -538,11 +580,76 @@ async function main() {
   const rep = await ev(`(() => { const h = document.querySelector('[data-fap-aio-classic="grade-report-term-cards"]'); return h ? [h.shadowRoot.querySelectorAll('[role=tab]').length, h.shadowRoot.querySelectorAll('.card').length] : null })()`)
   note('Classic shows term tabs and course cards on the grade report', !!rep && rep[0] > 0 && rep[1] > 0, JSON.stringify(rep))
   await shot('classic-grade')
+
+  // ---- APP-7.4: the Classic top navigation and the centred column. ----
+  const bar = await ev(`(() => {
+    const h = document.querySelector('[data-fap-aio-classic="classic-topnav"]')
+    if (!h) return null
+    const side = document.querySelector('.leftside-menu')
+    return {
+      inTopBar: h.parentElement.matches('.navbar-custom .topbar') && !!h.nextElementSibling?.matches('.topbar-menu'),
+      sidebarHidden: side.classList.contains('fap-aio-classic-hidden') && getComputedStyle(side).display === 'none',
+      brandHidden: getComputedStyle(document.querySelector('.fap-topbar__brand')).display === 'none',
+      fapMenu: !!document.querySelector('.topbar-menu .jidox-campus-topbar') && !!document.querySelector('.topbar-menu .fap-topbar-user') && getComputedStyle(document.querySelector('.topbar-menu')).display !== 'none',
+      text: h.shadowRoot.textContent,
+      compact: h.shadowRoot.querySelector('nav').hasAttribute('data-compact'),
+    }
+  })()`)
+  note('Classic puts its top bar in FAP\'s top bar and hides the sidebar (APP-7.4)', !!bar && bar.inTopBar && bar.sidebarHidden && bar.brandHidden, bar ? `in top bar ${bar.inTopBar}, sidebar hidden ${bar.sidebarHidden}, FAP logo hidden ${bar.brandHidden}` : 'no bar')
+  note('the bar carries the logo, Academic Portal and the old groups; FAP\'s campus badge and user menu stay', !!bar && bar.fapMenu && ['Academic Portal', 'Home', 'News', 'Procedures and applications', 'Lookup', 'Reports', 'Information'].every((t) => bar.text.includes(t)) && !bar.text.includes('Coursera'), bar ? `FAP menu kept ${bar.fapMenu}, ${bar.compact ? 'folded into Menu' : 'full row'}` : '')
+  // The full row at a width where it fits: undock and minimize the panel so the page has the window.
+  await click('button', 'Undock panel').catch(() => {})
+  await click('button', 'Minimize panel').catch(() => {})
+  await sleep(600)
+  const wideOn = (await ev('document.documentElement.className')).includes('fap-aio-wide')
+  const full = await navEv(`return !r.querySelector('nav').hasAttribute('data-compact')`)
+  note('the full menu row shows when the page has the room', full === true, `page width ${await ev('document.documentElement.clientWidth')}`)
+  await navClick('Reports')
+  const rep1 = await navOpen()
+  note('a group opens on click and lists FAP\'s pages with FAP\'s labels, nothing cut off', rep1?.open === 'Reports' && rep1.links.includes('Academic transcript') && rep1.links.includes('Grade report') && rep1.clipped.length === 0 && rep1.inView, rep1 ? `${rep1.open}: ${rep1.links.join(', ')}${rep1.clipped.length ? '; cut off ' + rep1.clipped.join(', ') : ''}` : '')
+  const current = await navEv(`return [r.querySelector('.item.current')?.textContent.trim() ?? null, r.querySelector('a[aria-current="page"]')?.textContent.trim() ?? null]`)
+  note('the current page is marked in its group', JSON.stringify(current) === JSON.stringify(['Reports', 'Grade report']), JSON.stringify(current))
+  await shot('classic-topnav-reports')
+  await navClick('News')
+  const rep2 = await navOpen()
+  note('opening another group closes the first', rep2?.open === 'News', rep2?.open ?? '')
+  await key('Escape', 'Escape', 27)
+  const esc = await navOpen()
+  note('Escape closes the list and keeps focus on its button', esc?.open === null && esc.focus === 'News', JSON.stringify(esc))
+  // The centred column (R6.4): 1140 px, centred; Wide FAP pages wins, so it is switched off for this step.
+  if (wideOn) {
+    await openPanel()
+    await click('button', 'Settings')
+    await sleep(600)
+    await shadowSwitch('Wide FAP pages')
+    await sleep(500)
+    await click('button', 'Minimize panel').catch(() => {})
+    await sleep(500)
+  }
+  const col = await ev(`(() => { const c = document.querySelector('.content-page .container-fluid'); const p = c.parentElement.getBoundingClientRect(); const b = c.getBoundingClientRect(); return { width: Math.round(b.width), max: getComputedStyle(c).maxWidth, left: Math.round(b.left - p.left), right: Math.round(p.right - b.right) } })()`)
+  note('page content sits in a centred 1140 px column', col.max === '1140px' && col.width <= 1140 && Math.abs(col.left - col.right) <= 2, JSON.stringify(col))
+  await shot('classic-centred')
+  // Narrow window: one Menu button with every group.
+  await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 800, deviceScaleFactor: 1, mobile: false }, S)
+  await sleep(800)
+  const folded = await navEv(`return r.querySelector('nav').hasAttribute('data-compact') && getComputedStyle(r.querySelector('.compact')).display !== 'none' && getComputedStyle(r.querySelector('.menu')).visibility === 'hidden'`)
+  note('in a narrow window the groups fold into one Menu button', folded === true, '')
+  await navClick('Menu')
+  const all = await navOpen()
+  note('Menu lists every group with its pages, inside the window (scrolling when taller), nothing cut off', all?.open === 'Menu' && all.heads.length === 6 && all.links.includes('Academic transcript') && all.clipped.length === 0 && all.inView, all ? `${all.heads.join(', ')}; ${all.links.length} links${all.scrolls ? '; the list scrolls' : ''}${all.clipped.length ? '; cut off ' + all.clipped.join(', ') : ''}` : '')
+  await shot('classic-menu-900')
+  await ev('document.body.click()')
+  await sleep(300)
+  note('a click outside closes the Menu list', (await navOpen())?.open === null, '')
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, S)
+  await sleep(600)
+  await openPanel()
+
   await click('button', 'Settings')
   await sleep(600)
   await shadowSwitch('Classic FAP layout')
   await sleep(600)
-  note('Classic off restores the page without reload', !(await ev(`!!document.querySelector('[data-fap-aio-classic]')`)), '')
+  note('Classic off restores the page without reload', !(await ev(`!!document.querySelector('[data-fap-aio-classic]')`)) && (await ev(`!document.querySelector('.leftside-menu').classList.contains('fap-aio-classic-hidden') && !document.querySelector('.fap-aio-classic-hidden')`)), 'sidebar and FAP logo shown again')
 
   // ---- INF-7.1: the capstone card in Info. ----
   await click('button', 'Back').catch(() => {})
@@ -663,6 +770,36 @@ async function main() {
   await sleep(400)
   await click('button', 'Back').catch(() => {})
   await sleep(400)
+  // ---- PNL-4.2: the dock layer narrows the page, a resize reaches it, and a changed FAP layout gets a notice. ----
+  const dockState = () => ev(`(() => {
+    const p = document.getElementById('fap-aio-root').shadowRoot.querySelector('[aria-label="FAP-AIO"]').getBoundingClientRect()
+    const sheets = document.adoptedStyleSheets.map((s) => [...s.cssRules].map((r) => r.cssText).join(' ')).filter((t) => t.includes('--fap-aio-dock-w'))
+    return { cls: document.documentElement.classList.contains('fap-aio-docked'), inline: document.documentElement.getAttribute('style'), sheets: sheets.length, margin: getComputedStyle(document.body).marginRight, bodyRight: Math.round(document.body.getBoundingClientRect().right), left: Math.round(p.left), right: Math.round(p.right), w: Math.round(p.width), h: Math.round(p.height), vw: document.documentElement.clientWidth, notice: document.getElementById('fap-aio-root').shadowRoot.textContent.includes("FAP's page layout has changed") }
+  })()`)
+  await send('Page.navigate', { url: 'https://fap.fpt.edu.vn/' }, S)
+  await sleep(3000)
+  await openPanel()
+  await click('button', 'Dock panel').catch(() => {})
+  await sleep(600)
+  const dk = await dockState()
+  note('docking narrows the page through the dock layer of the style pipeline (PNL-4.2)', dk.cls && dk.sheets === 1 && !(dk.inline ?? '').includes('dock') && dk.margin === `${dk.w}px` && dk.bodyRight <= dk.left + 1 && !dk.notice, `body margin-right ${dk.margin}, body ends at ${dk.bodyRight}, panel from ${dk.left} (${dk.w} px wide), ${dk.sheets} dock sheet, html style ${dk.inline ?? 'none'}`)
+  note('the docked pane ends at the visible width, clear of the page scrollbar (F-10)', Math.abs(dk.right - dk.vw) <= 1 && dk.h >= 899, `right edge ${dk.right}, visible width ${dk.vw}, height ${dk.h}`)
+  await drag(dk.left + 2, 450, dk.left - 98, 450)
+  await sleep(300)
+  const dk2 = await dockState()
+  note('a docked resize reaches the page on the next frame', dk2.w >= dk.w + 90 && dk2.margin === `${dk2.w}px` && dk2.bodyRight <= dk2.left + 1, `panel ${dk.w} to ${dk2.w} px, body margin-right ${dk2.margin}`)
+  await shot('docked-narrowed')
+  await send('Page.navigate', { url: 'https://fap.fpt.edu.vn/uat/no-topbar' }, S)
+  await sleep(3000)
+  const fb = await dockState()
+  note('without FAP\'s top bar the page is not narrowed and the panel says it covers the page', !fb.cls && fb.sheets === 0 && fb.margin !== `${fb.w}px` && fb.notice && fb.h >= 799, `docked ${fb.w} px, body margin-right ${fb.margin}, notice ${fb.notice}`)
+  await shot('docked-fallback-notice')
+  await send('Page.navigate', { url: 'https://fap.fpt.edu.vn/' }, S)
+  await sleep(2500)
+  await click('button', 'Undock panel').catch(() => {})
+  await sleep(400)
+  note('undocking gives the page its width back', !(await dockState()).cls && (await ev('getComputedStyle(document.body).marginRight')) !== `${dk2.w}px`, '')
+
   note('no request left the fixture origin', true, `${blocked.length} other-host requests blocked: ${[...new Set(blocked.map((u) => new URL(u).host))].join(', ') || 'none'}`)
 }
 

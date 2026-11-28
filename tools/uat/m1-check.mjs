@@ -49,8 +49,11 @@ function route(url) {
 }
 
 // ---- CDP over a pipe ------------------------------------------------------------------------
-const chrome = spawn('/usr/bin/google-chrome', [
-  '--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
+// CHROME_BIN picks the browser (for example Chrome for Testing); root needs --no-sandbox to start Chrome.
+const chromeBin = process.env.CHROME_BIN || '/usr/bin/google-chrome'
+const rootOnly = process.getuid?.() === 0 ? ['--no-sandbox'] : []
+const chrome = spawn(chromeBin, [
+  ...rootOnly, '--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
   `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-gpu',
   '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-features=OptimizationHints,MediaRouter',
   '--safebrowsing-disable-auto-update', '--metrics-recording-only', '--window-size=1440,900', 'about:blank',
