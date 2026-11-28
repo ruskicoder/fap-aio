@@ -5,6 +5,7 @@
 // stays below. The block lives in its own shadow root and inherits FAP's theme variables.
 import { LayoutChangedError, peek, read, register } from '../../../../content/fap/registry'
 import { insert, type Patch } from './patch'
+import { sidebarLabels } from './classic-menu'
 import type { ClassicPart } from './controller'
 
 /** The old FAP sections and the v2 routes in each; routes FAP's sidebar does not show are dropped (R6.3). */
@@ -23,13 +24,7 @@ export interface DirSection { title: string; links: { label: string; href: strin
 
 /** The directory from the page's sidebar: FAP's label for each route, first occurrence wins. */
 export function directoryFrom(doc: Document): DirSection[] {
-  const labels = new Map<string, string>()
-  for (const a of doc.querySelectorAll<HTMLAnchorElement>('.side-nav a[href]')) {
-    const href = a.getAttribute('href') ?? ''
-    if (!href.startsWith('/') || labels.has(href)) continue
-    const text = (a.textContent ?? '').replace(/\s+/g, ' ').trim()
-    if (text) labels.set(href, text)
-  }
+  const labels = sidebarLabels(doc)
   return DIRECTORY
     .map((s) => ({ title: s.title, links: s.routes.filter((r) => labels.has(r)).map((r) => ({ label: labels.get(r)!, href: r })) }))
     .filter((s) => s.links.length > 0)

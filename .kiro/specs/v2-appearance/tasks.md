@@ -51,7 +51,7 @@ Compacted on 2026-10-22 from 20 to 14 subtasks with no requirement dropped; the 
   - `layout/tweaks.ts`: fragments toggled by `fap-aio-compact`, `fap-aio-wide` and `fap-aio-sticky` classes on `html`; measured sticky offset updated on resize; settings off by default in the Appearance section.
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
 
-- [ ] 7. [APP-7] Classic FAP layout
+- [x] 7. [APP-7] Classic FAP layout
 - [x] 7.1 [APP-7.1] Build the patch framework and wire the Classic setting
   - Reversible `Patch` (`hide`, `move`, `insert`) with a log reverted in reverse order; a `MutationObserver` re-applies patches after partial swaps.
   - The Classic setting turns on or off without reload, independent of the theme.
@@ -64,7 +64,7 @@ Compacted on 2026-10-22 from 20 to 14 subtasks with no requirement dropped; the 
 - [x] 7.3 [APP-7.3] Build classic report pages and timetable cards
   - Term tab strip and course card list driving FAP's own selects (`change` with `bubbles: true`); selects hidden visually but focusable; timetable cells styled as cards by attendance status.
   - _Requirements: 6.6, 6.7_
-- [ ] 7.4 [APP-7.4] Build the classic top navigation and centred column
+- [x] 7.4 [APP-7.4] Build the classic top navigation and centred column
   - `classic-menu.ts` from `route-map.md` joined with FAP sidebar links (labels from FAP, missing routes dropped), shadow-rooted top bar with logo, "Academic Portal", dropdown groups, campus badge and user menu; sidebar hidden by class; centred fixed-width column.
   - _Requirements: 6.2, 6.3, 6.4, 6.9; Gate: G-SELECTORS_
 

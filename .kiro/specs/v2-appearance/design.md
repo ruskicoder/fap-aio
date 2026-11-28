@@ -138,10 +138,11 @@ interface Patch { apply(): void; revert(): void }
 ```
 
 - Navigation (R6.2, R6.3):
-  - A shadow-rooted top bar inserted at the top of `.wrapper`.
+  - A shadow-rooted top bar (logo, "Academic Portal", the menu groups) inserted into FAP's own top bar `.navbar-custom .topbar`, before FAP's right-hand menu `.topbar-menu`, so FAP's campus badge, user menu, language and notification controls stay FAP's own and keep working, and no FAP form is ever submitted by the extension. FAP's logo and sidebar toggle (`.fap-topbar__brand`) are hidden with a class. Without `.navbar-custom` the bar goes to the top of `.wrapper`; without sidebar links no bar is inserted and the sidebar stays (APP-7.4, 2026-11-29; the earlier text put the bar at the top of `.wrapper`, kept in `.deprecated/2026-11-29-design.md`).
+  - When the row does not fit (a docked panel, a narrow window), one "Menu" button lists every group; the fit is measured with a ResizeObserver.
   - The menu model comes from a static table (`classic-menu.ts`): each old category lists entries as `{ label, v2Route }`, built from `route-map.md`. At runtime it is joined with FAP's sidebar links (`.side-nav a[href]`), so labels come from FAP when present (R6.9) and unavailable routes are dropped.
-  - The sidebar (`.leftside-menu`) is hidden with a class, not removed. Jidox's toggle state in `sessionStorage` is left untouched.
-- Centred column: a classic layer rule sets `.content-page .container-fluid` to `max-width: 1140px; margin: 0 auto` and resets the sidebar offset (R6.4).
+  - The sidebar (`.leftside-menu`) is hidden with a class, not removed, and only once the bar is on the page. Jidox's toggle state in `sessionStorage` is left untouched. Sidebar links the menu table does not know are listed at the end of Information, so hiding the sidebar hides no FAP page.
+- Centred column: a classic layer rule sets `.content-page .container-fluid` to `max-width: 1140px; margin: 0 auto` and resets the sidebar offset of `.content-page`, `.navbar-custom` and `.footer` (R6.4). With Wide FAP pages on, the full width wins (R7.4).
 - Home directory (R6.5):
   - A shadow-rooted block before the home content, with sections from the same menu table.
   - Its deadline table reads `/Application/GetFormSchema?applicationTypeId=<id>` for the types listed on `/Application` (fields `deadline`, `registrationPeriodDisplay`), at most once a day and one request at a time, cached for 24 h. If the type list cannot be read, the table is hidden.
