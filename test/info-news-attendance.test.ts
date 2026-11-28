@@ -15,7 +15,7 @@ const { registerInfoSources, INFO_ATTENDANCE, INFO_ATTENDANCE_COURSES } = await 
 const { bodyDeadline } = await import('../src/features/info/news')
 const { courseAttendance, sightingsFromAttendance, currentRisks } = await import('../src/features/info/attendance')
 const { buildDirectory } = await import('../src/features/info/lecturers')
-const { checkAttendance, checkNews, wireInfoAlerts, ATTENDANCE_LINK } = await import('../src/features/info/alerts')
+const { checkAttendance, checkNews, wireInfoAlerts } = await import('../src/features/info/alerts')
 const { newsFeed, markNewsSeen, detailsWanted } = await import('../src/features/info/news-feed')
 const { parseAttendanceSheet } = await import('../src/features/grades/parse/attendance')
 const { sources, LayoutChangedError } = await import('../src/content/fap/registry')
@@ -145,7 +145,7 @@ const putSheet = (absent: number, termId = 't26') => write(`cache:${INFO_ATTENDA
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)) }
 
 describe('attendance alerts', () => {
-  it('alert a current-term course once per level, open Grades, Attendance, and ignore other terms', async () => {
+  it('alert a current-term course once per level, open it in Info, Status, and ignore other terms', async () => {
     await write(`cache:${INFO_ATTENDANCE_COURSES}`, { entries: { '[]': { value: termPage('t26'), fetchedAt: NOW } } })
     await putSheet(2)
     expect(await checkAttendance()).toBe(0) // 2 of 4 allowed: safe
@@ -153,7 +153,7 @@ describe('attendance alerts', () => {
     expect(await checkAttendance()).toBe(1)
     expect(await checkAttendance()).toBe(0)
     const [a] = await alertsOf('attendance')
-    expect([a!.title, a!.dedupeKey, a!.link]).toEqual(['PRF192: one absence left', 'attendance|c1|warning', ATTENDANCE_LINK])
+    expect([a!.title, a!.dedupeKey, a!.link]).toEqual(['PRF192: one absence left', 'attendance|c1|warning', { tab: 'info', sub: 'status', params: { id: 'c1' } }])
     expect(a!.detail).toBe('3 absences of 4 allowed (80% attendance needed).')
     await putSheet(9, 'old-term')
     expect(await checkAttendance()).toBe(0)

@@ -5,12 +5,11 @@ import { peek, read } from '../../content/fap/registry'
 import { errorText } from '../../content/panel/errors'
 import { TODAY_ORDER, registerTodayProvider, type TodayItem } from '../../content/panel/today/providers'
 import { todayVn } from '../../shared/dates'
-import type { Route } from '../../shared/panel-state'
 import { attendanceState, leftText, loadAttendance, RISK_TEXT } from '../grades/attendance'
 import { labelName } from '../grades/record-model'
 import { syncExams } from '../scheduler/sync'
 import { currentRisks, type CourseRisk } from './attendance'
-import { ATTENDANCE_LINK, courseraWarnings, newsWorthAlert } from './alerts'
+import { courseraWarnings, newsWorthAlert, statusLink } from './alerts'
 import type { CourseraWarning } from './analyze'
 import { newsFeed, type ClassifiedNews } from './news-feed'
 import { INFO_ATTENDANCE_COURSES, INFO_NEWS } from './sources'
@@ -23,7 +22,7 @@ export function attendanceItems(risks: CourseRisk[]): TodayItem[] {
     detail: `${r.risk.absent} of ${r.risk.allowed} allowed absences used · ${leftText(r.risk)}`,
     tone: r.risk.level === 'warning' ? 'warning' : 'danger',
     when: RISK_TEXT[r.risk.level],
-    link: ATTENDANCE_LINK,
+    link: statusLink(r.ref.id),
   }))
 }
 
@@ -53,10 +52,9 @@ export function courseraItems(warnings: CourseraWarning[]): TodayItem[] {
     detail: `Before the final exam on ${w.feDate.slice(8, 10)}/${w.feDate.slice(5, 7)}; a late completion invalidates the exam score.`,
     tone: w.daysLeft <= 7 ? 'danger' : 'warning',
     when: inDays(w.daysLeft),
-    link: courseraLink,
+    link: statusLink(w.courseId),
   }))
 }
-const courseraLink: Route = { tab: 'schedule', sub: 'exams' }
 
 const fail = (text: string | null) => (text ? { ok: false, text } : { ok: true })
 

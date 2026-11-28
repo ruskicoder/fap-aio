@@ -1,6 +1,7 @@
 // Schedule, Exams (core R8.3 to R8.7; ui/schedule.html): Sync exams at the top, Upcoming and Past
-// with counts, a row of type chips, and exam cards with type and countdown tags.
-import { useState } from 'react'
+// with counts, a row of type chips, and exam cards with type and countdown tags. The info module adds its
+// exams overview (info R6) through setExamExtras: more tags and a footer of actions per card.
+import { useState, type ComponentType } from 'react'
 import { useStore } from '../../../content/panel/use-store'
 import { errorText } from '../../../content/panel/errors'
 import { parseIso, todayVn } from '../../../shared/dates'
@@ -11,6 +12,14 @@ import type { Exam, ExamType } from '../types'
 import { siteRoom } from '../rooms'
 import { fullTitle } from './WeekView'
 import { Card, Chip, Empty, Line, Message, SubTabs, Tag, button, dayLabel, primary, type Tint } from './common'
+
+/** Extra tags and a footer per exam card, provided by the info module so the scheduler needs no grades code. */
+export interface ExamExtras {
+  Tags?: ComponentType<{ exam: Exam; today: string }>
+  Footer?: ComponentType<{ exam: Exam; today: string }>
+}
+let extras: ExamExtras = {}
+export function setExamExtras(x: ExamExtras): void { extras = x }
 
 const TYPE_TINT: Record<ExamType, Tint> = { FE: 'green', PE: 'blue', '2NDFE': 'amber', '2NDPE': 'violet', other: 'gray' }
 
@@ -23,8 +32,10 @@ export function daysLeft(date: string, today: string): string {
 const countdownTint = (date: string, today: string): Tint => { const n = dayDiff(date, today); return n < 0 ? 'gray' : n <= 3 ? 'red' : 'green' }
 
 function ExamCard({ e, today }: { e: Exam; today: string }) {
+  const { Tags, Footer } = extras
   return (
-    <Card title={fullTitle(e.code, e.name || undefined)} tags={<><Tag tint={TYPE_TINT[e.type]}>{examTypeText(e)}</Tag><Tag tint={countdownTint(e.date, today)}>{daysLeft(e.date, today)}</Tag></>}>
+    <Card title={fullTitle(e.code, e.name || undefined)} tags={<><Tag tint={TYPE_TINT[e.type]}>{examTypeText(e)}</Tag><Tag tint={countdownTint(e.date, today)}>{daysLeft(e.date, today)}</Tag>{Tags && <Tags exam={e} today={today} />}</>}
+      footer={Footer && <Footer exam={e} today={today} />}>
       {e.format && <Line label="Format">{e.format}</Line>}
       <Line label="Room">{siteRoom(e.room) ?? 'not assigned yet'}</Line>
       <Line label="Date">{dayLabel(e.date)}</Line>

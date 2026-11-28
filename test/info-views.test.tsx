@@ -201,7 +201,7 @@ describe('Today providers', () => {
     const cls = { tag: 'exam-office', families: ['exam-eligibility'], priority: 'P1' as const, deadline: null, term: {}, campus: null, expires: null, personal: [], hidden: false, reposted: false }
     const n = { item: item('n1', 'T', -1), cls, detail: null, seen: false }
     expect(newsItems([n, { ...n, seen: true }], NOW)).toEqual([{ id: 'news:n1', title: 'T', detail: 'Important for you', tone: 'warning', when: 'new', link: { tab: 'info', sub: 'news', params: { id: 'n1' } } }])
-    expect(courseraItems([{ courseId: 'c3', code: 'MKT101c', feDate: '2026-11-27', daysLeft: 5 }])[0]).toMatchObject({ title: 'MKT101c: finish the Coursera courses', tone: 'danger', when: 'in 5 days', link: { tab: 'schedule', sub: 'exams' } })
+    expect(courseraItems([{ courseId: 'c3', code: 'MKT101c', feDate: '2026-11-27', daysLeft: 5 }])[0]).toMatchObject({ title: 'MKT101c: finish the Coursera courses', tone: 'danger', when: 'in 5 days', link: { tab: 'info', sub: 'status', params: { id: 'c3' } } })
     expect(groupsOf(['results', 'tuition'])).toEqual(['action', 'results'])
     expect(groupsOf(['library'])).toEqual(['other'])
   })

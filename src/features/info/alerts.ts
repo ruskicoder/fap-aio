@@ -19,19 +19,19 @@ import { newsFeed } from './news-feed'
 import { INFO_ATTENDANCE, INFO_ATTENDANCE_COURSES, INFO_NEWS, INFO_NEWS_DETAIL } from './sources'
 
 export const dedupeKey = (kind: string, itemId: string, level: string) => `${kind}|${itemId}|${level}`
-/** Where an attendance alert opens: the Grades attendance view, which lists every course of the term. */
-export const ATTENDANCE_LINK: Route = { tab: 'grades', sub: 'attendance' }
+/** Where attendance and Coursera alerts open: the course in Info, Status (R9.2). */
+export const statusLink = (courseId: string): Route => ({ tab: 'info', sub: 'status', params: { id: courseId } })
 const LEVEL_TEXT = { warning: 'one absence left', 'last-chance': 'no absence left', failed: 'over the absence limit' } as const
 
 /** One alert per course and level once it is warning or worse (R4.4). */
-export async function alertAttendance(courses: { courseId: string; code: string; risk: AttendanceRisk }[], link: Route = ATTENDANCE_LINK): Promise<number> {
+export async function alertAttendance(courses: { courseId: string; code: string; risk: AttendanceRisk }[]): Promise<number> {
   let n = 0
   for (const c of courses) {
     if (c.risk.level === 'safe') continue
     const added = await alerts.push({
       kind: 'attendance', title: `${c.code}: ${LEVEL_TEXT[c.risk.level]}`,
       detail: `${c.risk.absent} absences of ${c.risk.allowed} allowed (${c.risk.minPercent}% attendance needed).`,
-      link, dedupeKey: dedupeKey('attendance', c.courseId, c.risk.level),
+      link: statusLink(c.courseId), dedupeKey: dedupeKey('attendance', c.courseId, c.risk.level),
     })
     if (added) n++
   }
@@ -76,7 +76,7 @@ export async function alertCoursera(warnings: CourseraWarning[]): Promise<number
     const added = await alerts.push({
       kind: 'coursera', title: `Finish the Coursera courses for ${w.code} before the final exam`,
       detail: `The final exam is on ${w.feDate}, in ${w.daysLeft} ${w.daysLeft === 1 ? 'day' : 'days'}. A late completion invalidates the exam score.`,
-      link: { tab: 'schedule', sub: 'exams' }, dedupeKey: dedupeKey('coursera', w.courseId, w.feDate),
+      link: statusLink(w.courseId), dedupeKey: dedupeKey('coursera', w.courseId, w.feDate),
     })
     if (added) n++
   }

@@ -39,12 +39,13 @@ export function Tag({ tint, children }: { tint: Tint; children: ReactNode }) {
   return <span className={`ml-1 inline-block rounded px-1.5 align-[1px] text-[11px] font-medium leading-4 ${TINTS[tint]}`}>{children}</span>
 }
 
-/** A card with the full title and tags, then label-value lines; nothing truncates (core R8.6). */
-export function Card({ title, tags, children, label }: { title: string; tags: ReactNode; children: ReactNode; label?: string }) {
+/** A card with the full title and tags, then label-value lines and an optional footer; nothing truncates (core R8.6). */
+export function Card({ title, tags, children, label, footer }: { title: string; tags: ReactNode; children: ReactNode; label?: string; footer?: ReactNode }) {
   return (
     <li className="mx-3 my-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-2" aria-label={label}>
       <p className="break-words text-[13px] font-medium leading-snug">{title}{tags}</p>
       <p className="mt-0.5 flex flex-wrap gap-x-3 break-words text-xs leading-relaxed text-gray-600">{children}</p>
+      {footer}
     </li>
   )
 }
