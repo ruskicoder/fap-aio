@@ -75,7 +75,7 @@ export function FlmRefresh({ code, entry, onChanged }: { code: string; entry: Su
 
   const fetchedAt = entry?.source === 'live' ? entry.fetchedAt : undefined
   return (
-    <div className="mt-2">
+    <div className="my-2">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={button} onClick={() => void refresh()} disabled={busy !== null} aria-busy={busy === 'reading'}>
           {busy === 'reading' ? 'Reading FLM' : 'Refresh from FLM'}
