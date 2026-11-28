@@ -18,7 +18,7 @@ export default defineConfig({
   expect: {
     toHaveScreenshot: {
       // Small tolerance: anti-aliasing noise passes, a moved or recoloured block fails.
-      maxDiffPixelRatio: 0.005,
+      maxDiffPixelRatio: 0.001,
       threshold: 0.2,
       animations: 'disabled',
       caret: 'hide',

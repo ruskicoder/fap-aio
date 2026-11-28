@@ -30,14 +30,13 @@ li { position: relative; }
 .item:hover, .item[aria-expanded=true] { background: var(--ct-tertiary-bg, #f1f3f5); }
 .item.current { font-weight: 700; box-shadow: inset 0 -2px 0 #ea580c; }
 .item svg { width: 16px; height: 16px; flex: none; }
-.drop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 1100; min-width: 14rem; max-width: min(24rem, 92vw); padding: 4px; box-sizing: border-box; background: var(--ct-dropdown-bg, var(--ct-secondary-bg, #fff)); border: 1px solid var(--ct-border-color, #dee2e6); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); }
+.drop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 1100; min-width: 14rem; max-width: min(24rem, 92vw); max-height: calc(100vh - 96px); overflow-y: auto; overscroll-behavior: contain; padding: 4px; box-sizing: border-box; background: var(--ct-dropdown-bg, var(--ct-secondary-bg, #fff)); border: 1px solid var(--ct-border-color, #dee2e6); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); }
 .drop[hidden] { display: none; }
 .drop a { display: block; padding: 6px 10px; border-radius: 6px; color: var(--ct-body-color, #212529); text-decoration: none; overflow-wrap: anywhere; }
 .drop a:hover { background: var(--ct-tertiary-bg, #f1f3f5); }
-.drop a[aria-current=page] { font-weight: 700; color: #c2410c; }
-:host-context([data-bs-theme=dark]) .drop a[aria-current=page] { color: #fb923c; }
-.all { width: min(40rem, 92vw); max-width: none; columns: 2 12rem; column-gap: 1rem; padding: 8px; }
-.all section { break-inside: avoid; margin-bottom: 0.5rem; }
+.drop a[aria-current=page] { font-weight: 700; box-shadow: inset 3px 0 0 #ea580c; }
+.all { width: min(40rem, 92vw); max-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); align-items: start; column-gap: 1rem; padding: 8px; }
+.all section { margin-bottom: 0.5rem; }
 .all h3 { margin: 4px 10px; font-size: 13px; font-weight: 700; color: #c2410c; }
 :host-context([data-bs-theme=dark]) .all h3 { color: #fb923c; }
 .compact { display: none; flex: none; }
@@ -123,20 +122,25 @@ export function renderTopNav(doc: Document, host: HTMLElement, groups: readonly 
     if (p) p.hidden = true
   }
   const closeAll = (except?: HTMLButtonElement) => { for (const b of buttons()) if (b !== except) close(b) }
+  const view = doc.defaultView
+  const open = (b: HTMLButtonElement, panel: HTMLElement) => {
+    closeAll(b)
+    b.setAttribute('aria-expanded', 'true')
+    panel.hidden = false
+    // A long list scrolls inside itself and ends above the window's bottom edge (set through CSSOM, which FAP's CSP allows).
+    const below = (view?.innerHeight ?? 0) - b.getBoundingClientRect().bottom - 16
+    if (below > 0) panel.style.setProperty('max-height', `${Math.max(160, Math.round(below))}px`)
+  }
   for (const b of buttons()) {
     const panel = root.getElementById(b.getAttribute('aria-controls') ?? '')!
     b.addEventListener('click', () => {
-      const open = b.getAttribute('aria-expanded') !== 'true'
-      closeAll(b)
-      b.setAttribute('aria-expanded', String(open))
-      panel.hidden = !open
+      if (b.getAttribute('aria-expanded') === 'true') close(b)
+      else open(b, panel)
     })
     b.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowDown') return
       e.preventDefault()
-      closeAll(b)
-      b.setAttribute('aria-expanded', 'true')
-      panel.hidden = false
+      open(b, panel)
       panel.querySelector<HTMLAnchorElement>('a')?.focus()
     })
     panel.addEventListener('keydown', (e) => {
@@ -174,7 +178,6 @@ export function renderTopNav(doc: Document, host: HTMLElement, groups: readonly 
     if (tight) menu.setAttribute('aria-hidden', 'true')
     else menu.removeAttribute('aria-hidden')
   }
-  const view = doc.defaultView
   const observer = view && 'ResizeObserver' in view ? new view.ResizeObserver(() => fit()) : null
   observer?.observe(host)
   // The host is not on the page yet while the insert patch builds it; the observer measures once it is.

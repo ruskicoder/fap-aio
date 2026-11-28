@@ -51,7 +51,7 @@ A failed comparison writes the expected, actual and diff images to `ignore/visua
 
 ## Tolerance
 
-A screenshot passes when at most 0.5% of its pixels differ (`maxDiffPixelRatio: 0.005`, per-pixel colour threshold 0.2, in `playwright.config.ts`). Anti-aliasing noise passes. A moved block, a changed column width or a recoloured surface fails; changing the Classic column from 1140 px to 1000 px failed two screenshots with about 1% of pixels different.
+A screenshot passes when at most 0.1% of its pixels differ (`maxDiffPixelRatio: 0.001`, per-pixel colour threshold 0.2, in `playwright.config.ts`). Repeated runs on one machine give identical pixels. A moved block, a changed column width or a recoloured surface fails; changing the Classic column from 1140 px to 1000 px failed two screenshots with about 1% of pixels different.
 
 ## Refreshing the baselines
 
@@ -69,7 +69,7 @@ Refresh only after a reviewed, intended change to a theme, the Classic layout or
    CHROME_BIN=<path to the chrome binary> npm run test:visual:update
    ```
 
-3. Open every changed PNG in `test/visual/baselines/` and compare it with the previous version (`git diff --stat`, then an image viewer). Commit the new baselines with the change that caused them.
+3. The update rewrites every baseline; unchanged screens keep identical bytes. Open every changed PNG in `test/visual/baselines/` and compare it with the previous version (`git diff --stat`, then an image viewer). Commit the new baselines with the change that caused them.
 
 Baseline names end in the platform (`-linux.png`). Fonts differ between operating systems, so a first run on Windows or macOS writes its own baselines and reports them as missing. Review and commit those the same way.
 

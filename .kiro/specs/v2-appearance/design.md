@@ -200,7 +200,7 @@ Background images live inside their theme. Storage use is bounded by the 300 KB 
   - Role map: covers the 144 `--ct-*` variables or lists exclusions.
   - Import sanitizer: `@import`, remote `url()`, `data:` allowed, size cap.
   - Classic patches: `apply` then `revert` restores the DOM byte-identically on fixtures of the FAP layout, home, grade report and timetable.
-- Visual checks: Playwright screenshots of FAP default, each preset, the Classic layout and the docked page narrowing on saved, anonymized FAP page fixtures served locally, compared with committed baselines within a 0.5% pixel tolerance. A second run adds FAP's stylesheets copied from the live site into the git-ignored `ignore/fap-styles/`, with its baselines in `ignore/`. A screenshot review is part of the release checklist (`docs/80-guides/visual-regression.md`; revised 2026-11-29, earlier text in `.deprecated/2026-11-29-design.md`).
+- Visual checks: Playwright screenshots of FAP default, each preset, the Classic layout and the docked page narrowing on saved, anonymized FAP page fixtures served locally, compared with committed baselines within a 0.1% pixel tolerance. A second run adds FAP's stylesheets copied from the live site into the git-ignored `ignore/fap-styles/`, with its baselines in `ignore/`. A screenshot review is part of the release checklist (`docs/80-guides/visual-regression.md`; revised 2026-11-29, earlier text in `.deprecated/2026-11-29-design.md`).
 - Manual verification on FAP: Classic report tabs drive FAP's own partial loads (grade and attendance); the panel is unaffected by themes; safe mode works; compact density row count on the transcript.
 
 ## Platform amendments

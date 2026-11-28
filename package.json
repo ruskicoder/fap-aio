@@ -17,7 +17,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:visual": "playwright test",
-    "test:visual:update": "playwright test --update-snapshots",
+    "test:visual:update": "playwright test --update-snapshots=all",
     "build": "vite build && node tools/release/check-text.mjs",
     "zip": "node tools/release/zip.mjs",
     "check:version": "node tools/release/check-version.mjs",
