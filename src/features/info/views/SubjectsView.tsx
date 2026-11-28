@@ -1,12 +1,14 @@
 // Info, Subjects (info R2.1 to R2.6; panel-ux R10.7): search by code or name across the FLM rubric and the
 // curriculum (virtualized), and a subject detail from the full syllabus with FLM and FAP links, curriculum
-// term and transcript status, the learning path and data-quality flags explained.
+// term and transcript status, the learning path and data-quality flags explained, and "Refresh from FLM"
+// (INF-4.2, platform R6).
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { dataClient } from '../../../content/data-client'
 import { peek, read } from '../../../content/fap/registry'
 import { errorText } from '../../../content/panel/errors'
 import { VirtualList } from '../../../content/panel/VirtualList'
 import { CapstoneCard } from './CapstoneCard'
+import { FlmRefresh } from './FlmRefresh'
 import { Message, button } from '../../scheduler/views/common'
 import type { SearchHit, SubjectEntry } from '../../../shared/data/types'
 import { FLAG_TEXT } from '../../grades/inline/GradeInline'
@@ -61,14 +63,21 @@ function CodeList({ codes, open }: { codes: string[]; open: (c: string) => void 
 }
 
 function Detail({ code, curriculum, back, open }: { code: string; curriculum: CurriculumRow[]; back: () => void; open: (c: string) => void }) {
-  const [e, setE] = useState<SubjectEntry | null | undefined>(undefined)
+  const [loaded, setLoaded] = useState<{ code: string; entry: SubjectEntry | null } | null>(null)
   const [status, setStatus] = useState<StudyStatus | null>(null)
   const [path, setPath] = useState<{ up: string[][]; down: string[] } | null>(null)
+  // Bumped after a live FLM read or its removal, so the detail reads the served entry again (INF-4.2).
+  const [version, setVersion] = useState(0)
   const row = curriculum.find((r) => r.code.toUpperCase() === code.toUpperCase()) ?? null
   useEffect(() => {
     let live = true
-    setE(undefined)
-    void dataClient().subject(code).then((r) => { if (live) setE(r.ok ? r.value : null) })
+    void dataClient().subject(code).then((r) => { if (live) setLoaded({ code, entry: r.ok ? r.value : null }) })
+    return () => { live = false }
+  }, [code, version])
+  // A reload after a live read keeps the shown entry until the new one arrives; another code starts empty.
+  const e = loaded?.code === code ? loaded.entry : undefined
+  useEffect(() => {
+    let live = true
     void peek<Transcript>(GRADES_TRANSCRIPT).then((t) => { if (live) setStatus(t ? studyStatus(code, t.value.rows) : null) })
     const lookup = prereqLookup(curriculum)
     void (async () => {
@@ -85,7 +94,12 @@ function Detail({ code, curriculum, back, open }: { code: string; curriculum: Cu
     <div className="px-3 pb-3 pt-2">
       <button type="button" className={`${button} mb-2`} onClick={back}>Back to the list</button>
       {e === undefined && <p className="text-sm text-gray-600">Reading the syllabus</p>}
-      {e === null && <Message tone="error">No FLM syllabus found for {code}.</Message>}
+      {e === null && (
+        <>
+          <Message tone="error">No FLM syllabus found for {code}.</Message>
+          <FlmRefresh code={code} entry={null} onChanged={() => setVersion((v) => v + 1)} />
+        </>
+      )}
       {e && (
         <>
           <h2 className="break-words text-base font-semibold text-gray-900">{e.code} · {f?.name.en ?? r?.name ?? code}</h2>
@@ -102,6 +116,7 @@ function Detail({ code, curriculum, back, open }: { code: string; curriculum: Cu
             {e.syllabusId !== null && <a className={link} href={flmLink(e.syllabusId)} target="_blank" rel="noopener noreferrer">Open on FLM</a>}
             {row?.detailUrl && <a className={link} href={row.detailUrl} target="_blank" rel="noopener noreferrer">Open on FAP</a>}
           </p>
+          <FlmRefresh code={e.code} entry={e} onChanged={() => setVersion((v) => v + 1)} />
           {(f?.coursera.required || r?.coursera.required || f?.coursera.bonus || r?.coursera.bonus) && (
             <Message tone="info">{(f?.coursera.required || r?.coursera.required) ? 'Coursera courses are required and must be finished before the final exam.' : ''} {(f?.coursera.bonus || r?.coursera.bonus) ? 'Finishing the MOOCs on time gives a bonus of 1.' : ''}</Message>
           )}
