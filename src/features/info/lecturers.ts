@@ -83,3 +83,13 @@ export function setLecturerNote(key: string, n: LecturerNote): Promise<InfoUser>
     return { ...EMPTY, ...old, lecturerNotes }
   })
 }
+
+/** Ticks or clears a course's Coursera item (info R5.2); the course id is FAP's, from the grade page. */
+export function setCourseraDone(courseId: string, done: boolean): Promise<InfoUser> {
+  return update('info.user', (old) => {
+    const courseraDone = { ...(old?.courseraDone ?? {}) }
+    if (done) courseraDone[courseId] = true
+    else delete courseraDone[courseId]
+    return { ...EMPTY, ...old, courseraDone }
+  })
+}

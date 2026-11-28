@@ -6,12 +6,12 @@ Placement in the panel (panel-ux R2.1, R3.1): the Info tab has Subjects, Lecture
 
 Compacted on 2026-10-22 from 21 to 12 subtasks with no requirement dropped; the previous list is in [`.deprecated/tasks.md`](.deprecated/tasks.md).
 
-- [ ] 1. [INF-1] Info sources and parsers
+- [x] 1. [INF-1] Info sources and parsers
 - [x] 1.1 [INF-1.1] Notification and curriculum sources
   - `info.unread` through `fapGetJson` (2 min) and `info.bell` from `data-notification-*` attributes (10 min).
   - `info.curriculum` (24 h): term, code, name, credits, prerequisites column, subject detail link.
   - _Requirements: 5.4, 2.3, 2.4, 2.5_
-- [ ] 1.2 [INF-1.2] News, document and attendance sources
+- [x] 1.2 [INF-1.2] News, document and attendance sources
   - `info.news` (10 min), `info.newsDetail` (7 days; campus, expiry, deadline, links, attachments) and `info.documents` (6 h), parsed by column position.
   - `info.attendanceCourses` from `#attendance-report-course` and `info.attendance` (partial, 30 min) with sessions, absences and not-yet sessions.
   - Selectors, news columns and the attendance partial with absences confirmed in gate G-SELECTORS.
@@ -31,12 +31,12 @@ Compacted on 2026-10-22 from 21 to 12 subtasks with no requirement dropped; the 
   - Collect from timetable sessions and attendance rows; case-insensitive key with the latest casing for display; pattern check; derived `@fe.edu.vn` (preferred) and `@fpt.edu.vn` addresses; local display names and notes.
   - _Requirements: 3.1, 3.2, 3.3, 3.6, 3.7_
 
-- [ ] 3. [INF-3] Background refresh
-- [ ] 3.1 [INF-3.1] Schedule and run the refresh cycle
+- [x] 3. [INF-3] Background refresh
+- [x] 3.1 [INF-3.1] Schedule and run the refresh cycle
   - Alarm `bg-refresh` at the configured period (default 6, range 1 to 6) routed with `runOnFapTab`; settings on by default.
   - Plan in the tab: `info.unread`, `info.news`, `exam.list`, then attendance courses round-robin with a persisted cursor and up to 3 P1 detail reads, at most 6 requests, all as background reads under the shared budget; `lastFapRequestAt`; 403 pauses 15 minutes; challenge and session expiry stop until the next `tab-ready`; analyzers run after the cycle.
   - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.7; platform R3.7_
-- [ ] 3.2 [INF-3.2] On-demand reads per view
+- [x] 3.2 [INF-3.2] On-demand reads per view
   - A shared `useSource(id)` hook with loading, error and data states, last-refreshed stamp and refresh action; stale caches read on open.
   - _Requirements: 1.4, 8.6_
 
@@ -49,13 +49,13 @@ Compacted on 2026-10-22 from 21 to 12 subtasks with no requirement dropped; the 
   - Per-subject button calling `flm.refresh`, live-data badge with fetch date, remove override, the sign-in prompt with link.
   - _Requirements: platform R6.1, R6.4, R6.5_
 
-- [ ] 5. [INF-5] Info views and integrations
-- [ ] 5.1 [INF-5.1] Build the Lecturers and News views and register providers
+- [x] 5. [INF-5] Info views and integrations
+- [x] 5.1 [INF-5.1] Build the Lecturers and News views and register providers
   - Info, Lecturers: shortcode, both addresses with copy and mail-to, subjects and groups, last session date, the shortcode explanation, notes and display names.
   - Info, News: news and documents lists, read marking and unread counts, filters by family group and priority, deadlines with days left, opening FAP detail pages; virtualized.
   - Today providers `attendanceRisk`, `newsP1`, `courseraDue`.
   - _Requirements: 3.3, 3.4, 3.5, 3.7, 7.1, 7.2, 7.3, 7.10, 1.2, 1.3; panel-ux R3.1_
-- [ ] 5.2 [INF-5.2] Build the Status view and extend Schedule, Exams
+- [x] 5.2 [INF-5.2] Build the Status view and extend Schedule, Exams
   - Info, Status: current courses with the grades module's status, average and effective goal; attendance per course with risk; Coursera items with checkboxes and FE warnings; unread state and latest bell notifications with links.
   - Schedule, Exams: grade publication date, resit marking, a link to the course's grade status, and "Refresh mark sheet" once the publication date has passed.
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 4.3, 6.1, 6.2, 6.3_

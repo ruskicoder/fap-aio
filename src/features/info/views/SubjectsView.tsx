@@ -4,8 +4,10 @@
 // (INF-4.2, platform R6).
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { dataClient } from '../../../content/data-client'
-import { peek, read } from '../../../content/fap/registry'
-import { errorText } from '../../../content/panel/errors'
+import { peek } from '../../../content/fap/registry'
+import { useSource } from '../../../content/panel/use-source'
+import { ago } from '../../../content/panel/StatusStrip'
+import { registerRefresh } from '../../../content/panel/keys'
 import { VirtualList } from '../../../content/panel/VirtualList'
 import { CapstoneCard } from './CapstoneCard'
 import { FlmRefresh } from './FlmRefresh'
@@ -25,16 +27,6 @@ const link = 'font-medium text-orange-700 underline-offset-2 hover:underline foc
 // Two lines of name and one of detail; names are never cut (core R8.6). Lists only virtualize past 100 rows.
 const ROW = 64
 
-function useCurriculum(): { rows: CurriculumRow[]; error: string | null } {
-  const [rows, setRows] = useState<CurriculumRow[]>([])
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    void read<CurriculumRow[]>(INFO_CURRICULUM, {}, { priority: 'user' })
-      .then((r) => { if (r.ok) setRows(r.value); else setError(errorText(r.error)) })
-      .catch((e: unknown) => setError(String(e)))
-  }, [])
-  return { rows, error }
-}
 
 /** FLM prerequisite codes from the compact rubric, with the curriculum column added. */
 function prereqLookup(curriculum: CurriculumRow[]) {
@@ -152,8 +144,14 @@ function Detail({ code, curriculum, back, open }: { code: string; curriculum: Cu
   )
 }
 
+const NO_ROWS: CurriculumRow[] = []
+
 export function SubjectsView() {
-  const { rows: curriculum, error } = useCurriculum()
+  const cur = useSource<CurriculumRow[]>(INFO_CURRICULUM)
+  const curriculum = cur.data ?? NO_ROWS
+  const error = cur.error
+  // Alt+R (panel-ux R7.1).
+  useEffect(() => registerRefresh('info/subjects', () => void cur.refresh()), [cur.refresh])
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<SearchHit[]>([])
   const [open, setOpen] = useState<string | null>(null)
@@ -173,7 +171,10 @@ export function SubjectsView() {
       {/* The search stays in reach when the panel is short (panel-ux R11.4; fix F-23). */}
       <div className="sticky top-0 z-10 bg-white px-3 pb-2 pt-2.5">
         <input type="search" aria-label="Search subjects by code or name" placeholder="Search by code or name" className={input} value={q} onChange={(e) => setQ(e.target.value)} />
-        <p className="mt-1 text-[11px] text-gray-500">{q.trim() ? `${list.length} subjects` : `Your curriculum, ${curriculum.length} subjects. Search to find any FLM subject.`}</p>
+        <div className="mt-1 flex items-center gap-2">
+          <p className="min-w-0 flex-1 text-[11px] text-gray-500">{q.trim() ? `${list.length} subjects` : `Your curriculum, ${curriculum.length} subjects${cur.fetchedAt ? `, read ${ago(cur.fetchedAt)}` : ''}. Search to find any FLM subject.`}</p>
+          <button type="button" className={button} disabled={cur.loading} aria-busy={cur.loading} onClick={() => void cur.refresh()}>{cur.loading ? 'Reading' : 'Refresh'}</button>
+        </div>
       </div>
       {error && <div className="px-3"><Message tone="error">{error}</Message></div>}
       <VirtualList items={list} rowHeight={ROW} height={420} label="Subjects" itemKey={(h) => h.code}

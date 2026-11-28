@@ -50,6 +50,24 @@ export function classifyTitle(title: string, rules: NewsRulesFile): TitleClass {
   return { tag, families: fams.map((f) => f.id), priority: `P${level}` as Priority, deadline, term }
 }
 
+/**
+ * The body deadline (news convention step 2): every date in the rules' deadline phrasings, and the latest one
+ * that follows "đến" (`den` once normalized); without such a date, the latest phrasing date.
+ */
+export function bodyDeadline(body: string, rules: NewsRulesFile): string | null {
+  const t = normTitle(body)
+  const found: { iso: string; den: boolean }[] = []
+  for (const src of rules.deadline) {
+    for (const m of t.matchAll(new RegExp(src, 'g'))) {
+      const [d, mo, y] = m.slice(-3).map(Number) as [number, number, number]
+      const iso = isoDate(d, mo, y)
+      if (iso) found.push({ iso, den: m[0].startsWith('den') })
+    }
+  }
+  const pool = found.some((f) => f.den) ? found.filter((f) => f.den) : found
+  return pool.map((f) => f.iso).sort().at(-1) ?? null
+}
+
 export interface NewsContext {
   /** Subjects in progress or not yet passed. */
   subjects: string[]

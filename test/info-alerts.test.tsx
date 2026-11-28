@@ -70,7 +70,7 @@ describe('Coursera alerts', () => {
     expect(await checkCoursera(NOW)).toBe(1)
     expect(await checkCoursera(NOW)).toBe(0)
     const [a] = (await read('alerts'))!.items
-    expect([a!.kind, a!.title, a!.dedupeKey, a!.link]).toEqual(['coursera', 'Finish the Coursera courses for MKT101c before the final exam', 'coursera|c1|2026-11-27', { tab: 'schedule', sub: 'exams' }])
+    expect([a!.kind, a!.title, a!.dedupeKey, a!.link]).toEqual(['coursera', 'Finish the Coursera courses for MKT101c before the final exam', 'coursera|c1|2026-11-27', { tab: 'info', sub: 'status', params: { id: 'c1' } }])
     expect(a!.detail).toContain('in 10 days')
     await write('alerts', { items: [] })
     await write('info.user', { lecturerNotes: {}, watchKeywords: [], courseraDone: { c1: true } })

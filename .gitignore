@@ -1,6 +1,7 @@
 .gitnexus
 node_modules/
 ignore/
+__pycache__/
 dist/
 *.zip
 *.zip.sha256

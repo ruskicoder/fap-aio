@@ -4,7 +4,7 @@ import { z } from 'zod'
 export const RouteSchema = z.union([
   z.object({ tab: z.literal('today') }),
   z.object({ tab: z.literal('schedule'), sub: z.enum(['week', 'exams', 'export']), params: z.object({ date: z.string().optional() }).optional() }),
-  z.object({ tab: z.literal('grades'), sub: z.enum(['courses', 'gpa', 'whatif', 'planner']), params: z.object({ courseId: z.string().optional() }).optional() }),
+  z.object({ tab: z.literal('grades'), sub: z.enum(['courses', 'gpa', 'whatif', 'planner', 'record', 'attendance']), params: z.object({ courseId: z.string().optional() }).optional() }),
   z.object({ tab: z.literal('info'), sub: z.enum(['subjects', 'lecturers', 'news', 'status']), params: z.object({ id: z.string().optional() }).optional() }),
   z.object({ overlay: z.enum(['theme', 'settings', 'help', 'shortcuts']), section: z.string().optional() }),
 ])
