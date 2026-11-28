@@ -9,6 +9,8 @@ import { PermissionToggle } from '../../content/panel/settings/permission-toggle
 export const NOTIFY_KINDS: { kind: AlertKind; label: string; description: string }[] = [
   { kind: 'grade', label: 'Notify grade warnings', description: 'A browser notification when a course is failing or its goal falls out of reach.' },
   { kind: 'coursera', label: 'Notify Coursera deadlines', description: 'A browser notification when Coursera courses are due before a final exam.' },
+  { kind: 'attendance', label: 'Notify attendance risk', description: 'A browser notification when a course has one absence left, none left, or is over the limit.' },
+  { kind: 'news', label: 'Notify important news', description: 'A browser notification for important FAP news: a deadline within 14 days, exam eligibility, your subjects, or posted in the last 3 days.' },
 ]
 
 export function NotifyToggle({ kind }: { kind: AlertKind }) {

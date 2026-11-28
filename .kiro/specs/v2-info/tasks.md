@@ -6,12 +6,12 @@ Placement in the panel (panel-ux R2.1, R3.1): the Info tab has Subjects, Lecture
 
 Compacted on 2026-10-22 from 21 to 12 subtasks with no requirement dropped; the previous list is in [`.deprecated/tasks.md`](.deprecated/tasks.md).
 
-- [ ] 1. [INF-1] Info sources and parsers
+- [x] 1. [INF-1] Info sources and parsers
 - [x] 1.1 [INF-1.1] Notification and curriculum sources
   - `info.unread` through `fapGetJson` (2 min) and `info.bell` from `data-notification-*` attributes (10 min).
   - `info.curriculum` (24 h): term, code, name, credits, prerequisites column, subject detail link.
   - _Requirements: 5.4, 2.3, 2.4, 2.5_
-- [ ] 1.2 [INF-1.2] News, document and attendance sources
+- [x] 1.2 [INF-1.2] News, document and attendance sources
   - `info.news` (10 min), `info.newsDetail` (7 days; campus, expiry, deadline, links, attachments) and `info.documents` (6 h), parsed by column position.
   - `info.attendanceCourses` from `#attendance-report-course` and `info.attendance` (partial, 30 min) with sessions, absences and not-yet sessions.
   - Selectors, news columns and the attendance partial with absences confirmed in gate G-SELECTORS.
