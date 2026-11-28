@@ -150,3 +150,14 @@ The core error kinds apply, including the Cloudflare `challenge` kind (see the c
 ## Platform amendments
 
 Added 2026-10-11: `.kiro/specs/v2-platform/design.md`, section "Amendments to approved designs", changes parts of this design (exports, data access, settings broadcast, permissions). Where they differ, the platform design applies; the text above is kept as approved.
+
+## Implementation notes (2026-11-29, INF-1.2 to INF-5.2)
+
+Added after the Info milestone run on branch api/info. The previous copy is `.deprecated/2026-11-29-design.md`. The text above stays as approved; these notes record where the build differs or adds detail.
+
+- Attendance sources: `info.attendanceCourses` and `info.attendance` are the GRD-7.4 sources `grades.attendanceTerm` and `grades.attendance` (same routes, lifetimes and parser), exported under the info names. Grades, Attendance and the info module share one cache. `src/features/info/attendance.ts` turns a sheet into `CourseAttendance`, computes the risk of each course of the term FAP selects, and yields lecturer sightings.
+- News and documents: `parseNewsList`, `parseDocuments` and `parseNewsDetail` in `src/features/info/parse.ts` find rows by their detail links and read columns by position, with a raw fallback for moved columns. The body deadline (`bodyDeadline` in `news.ts`) needs the rules file, so it is computed in the classification step, not in the parser. `news-feed.ts` classifies the cached first page with the details read so far and the read marks (`info.state.newsSeen`).
+- Alerts: the attendance and news checks run on every change of their caches. A repost under a new FAP id is not alerted again when its normalized title was alerted within 30 days. Attendance and Coursera alerts open the course in Info, Status.
+- Background refresh: settings `background.enabled` and `background.periodMin`; state in the `bg` store (`pausedUntil`, `stopped`, `cursor`, `lastRunAt`, `lastRequestAt`, `lastRequests`, `lastResult`). The cycle reads the unread flag, the first news page and the exam list, then up to 3 P1 details, then the attendance courses in round-robin, within 6 requests. A background read gives up when the budget asks it to wait more than 2 s, so it never holds the tab's queue. A required feedback form stops refresh like an expired session. The keep-alive tick already counts any recent FAP request through the budget ledger (R8.7).
+- Views: `useSource` and `SourceBar` (`src/content/panel/use-source.tsx`) give each section its read time and Refresh. Info has Subjects, Lecturers, News (with Documents) and Status. The Exams section (R6) is delivered inside Schedule, Exams through `setExamExtras` (Resit tag, Grade status, Refresh mark sheet). Watch keywords are a Settings row that edits `info.user.watchKeywords`.
+- Live check owed: the G-SELECTORS gate was waived on 2026-11-29; each selector that needs the live check has a line in `.kiro/reports/vet-list.md`.

@@ -10,6 +10,12 @@
 // GPA scale switch, the Record view with its paced read job (progress, partial results, Cancel and Resume),
 // the printable grade list window (content, options, print media, an A4 PDF), the Attendance view and the
 // absence chip on the Courses cards.
+// Session A (2026-11-29) adds the Info milestone: the Info sub-views, Subjects' read time and Refresh,
+// Lecturers (addresses, copy, note), News and Documents (filters, read marks), Status (courses, attendance,
+// notifications, background line), the info Today providers and the attendance alert, the exams overview in
+// Schedule, Exams (Resit, Grade status, Refresh mark sheet), the new Settings rows, one background refresh
+// cycle fired from the service worker alarm (at most 6 FAP requests, nothing while the setting is off), and
+// the new views at 320 px. Set CHROME_BIN to run another Chrome build.
 // A headless Chrome loads dist/ through
 // CDP Extensions.loadUnpacked and every request to https://fap.fpt.edu.vn is answered from the
 // anonymized fixtures in test/fixtures/en (week partials and exams shifted to the current dates).
@@ -64,6 +70,11 @@ function route(url) {
   }
   if (p === '/ExamSchedule') return [200, 'text/html', shiftDates(file('exam-schedule.html'), 28, '2026')]
   if (p === '/Notification/UnreadCount') return [200, 'application/json', file('unread-count.json')]
+  if (p === '/Notification/BellList') return [200, 'text/html', file('bell-list.partial.html')]
+  // INF-1.2: the first news page, one detail page for every id, the first documents page.
+  if (p === '/News') return [200, 'text/html', file('news-list.html')]
+  if (p.startsWith('/News/Detail/')) return [200, 'text/html', file('news-detail-exam-results.html')]
+  if (p === '/Document') return [200, 'text/html', file('documents-list.html')]
   if (p === '/Report/Transcript') return [200, 'text/html', file('transcript.html')]
   // INF-7.1: the synthetic capstone card (values invented).
   if (p === '/Account') return [200, 'text/html', `<!doctype html><html><body>${file('account-capstone.partial.html')}</body></html>`]
@@ -86,8 +97,11 @@ function route(url) {
 }
 
 // ---- CDP over a pipe ------------------------------------------------------------------------
-const chrome = spawn('/usr/bin/google-chrome', [
+// CHROME_BIN picks the browser (for example Chrome for Testing); the default is the system Chrome.
+const chrome = spawn(process.env.CHROME_BIN || '/usr/bin/google-chrome', [
   '--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
+  // Chrome refuses to start as root without this (containers and cloud sandboxes run as root).
+  ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
   `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-gpu',
   '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-features=OptimizationHints,MediaRouter',
   '--safebrowsing-disable-auto-update', '--metrics-recording-only', '--window-size=1440,900', 'about:blank',
@@ -165,6 +179,7 @@ async function main() {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
   ;({ sessionId: S } = await send('Target.attachToTarget', { targetId, flatten: true }))
   const blocked = []
+  const served = []
   handlers.push(async (m) => {
     if (m.method !== 'Fetch.requestPaused' || m.sessionId !== S) return
     const { requestId, request } = m.params
@@ -172,6 +187,7 @@ async function main() {
       blocked.push(request.url)
       return send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }, S)
     }
+    served.push({ url: request.url.replace('https://fap.fpt.edu.vn', ''), at: Date.now() })
     const [status, type, body] = route(request.url)
     return send('Fetch.fulfillRequest', {
       requestId, responseCode: status,
@@ -218,7 +234,7 @@ async function main() {
     subRows[sec] = (await rows())[1]?.[1] ?? []
     clips.push(...(await clipped()).map((c) => `${sec}: ${c}`))
   }
-  note('each section shows its views in the sub-view bar', JSON.stringify(subRows) === JSON.stringify({ Today: [], Schedule: ['Classes', 'Exams', 'Export'], Grades: ['Courses', 'GPA', 'What-if', 'Planner', 'Record', 'Attendance'], Info: [] }), JSON.stringify(subRows))
+  note('each section shows its views in the sub-view bar', JSON.stringify(subRows) === JSON.stringify({ Today: [], Schedule: ['Classes', 'Exams', 'Export'], Grades: ['Courses', 'GPA', 'What-if', 'Planner', 'Record', 'Attendance'], Info: ['Subjects', 'Lecturers', 'News', 'Status'] }), JSON.stringify(subRows))
   note('no tab row or tab clips or scrolls sideways', clips.length === 0, clips.join(', ') || 'none')
   await click('[role="tab"]', 'Today')
   await sleep(800)
@@ -552,6 +568,177 @@ async function main() {
   const cap = await ev(`(() => { const s = ${root$}.querySelector('section[aria-labelledby="aio-capstone"]'); return s ? { text: s.textContent, vi: s.querySelector('[lang="vi"]')?.textContent ?? '' } : null })()`)
   note('Info shows the capstone card with both titles and the update date', !!cap && cap.text.includes('Smart campus parking assistant using computer vision') && cap.vi.startsWith('Trợ lý đỗ xe') && cap.text.includes('Updated 15 Nov 2026'), cap ? cap.text.slice(0, 90) : 'no card')
   await shot('info-capstone')
+
+  // ---- Session A (2026-11-29): INF-1.2 to INF-5.2 ----
+  // The Record read above uses the whole request budget; wait until the rolling 5 minutes leave room for the
+  // Info reads (about 20) so the views below are not held behind the budget.
+  const swTarget = (await send('Target.getTargets')).targetInfos.find((t) => t.type === 'service_worker' && t.url.startsWith(`chrome-extension://${id}/`))
+  const { sessionId: W } = await send('Target.attachToTarget', { targetId: swTarget.targetId, flatten: true })
+  const evW = async (expr) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }, W)).result.value
+  const grantsNow = () => evW(`chrome.storage.session.get('budget.ledger').then((r) => (r['budget.ledger']?.grants ?? []).filter((g) => Date.now() - g.at < 300000).length)`)
+  const tw = Date.now()
+  let used = await grantsNow()
+  while (used > 6 && Date.now() - tw < 330_000) { await sleep(5000); used = await grantsNow() }
+  note('the request budget has room again before the Info checks', used <= 6, `${used} grants in the last 5 minutes after waiting ${Math.round((Date.now() - tw) / 1000)} s`)
+  const clippedIn = () => ev(`[...${root$}.querySelectorAll('button, p, li, h3, a, label, select, summary')].filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1 && !e.matches('[aria-label^="Alerts"]')).map((e) => e.getAttribute('aria-label') || e.textContent.trim().slice(0, 30))`)
+  const sideways = () => ev(`(() => { const r = ${root$}; const p = r.querySelector('[aria-label="FAP-AIO"]').getBoundingClientRect(); return [...r.querySelectorAll('li, p, button, a, select')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.right > p.right + 1 || b.left < p.left - 1) }).map((e) => e.textContent.trim().slice(0, 30)) })()`)
+  const viewCheck = async (name) => {
+    const c = await clippedIn()
+    const s = await sideways()
+    const t = await ev(`${root$}.querySelectorAll('.truncate').length`)
+    note(`${name}: nothing clipped, cut or outside the panel`, c.length === 0 && s.length === 0 && t === 0, [c.length ? `clipped ${c.join(' | ')}` : '', s.length ? `outside ${s.join(' | ')}` : '', t ? `${t} .truncate` : ''].filter(Boolean).join('; ') || 'none')
+  }
+  await click('[role="tab"]', 'Info')
+  await sleep(800)
+  await click('[role="tab"]', 'Subjects')
+  await sleep(1500)
+  const subjLine = await shadowText()
+  note('Subjects shows when the curriculum was read, with Refresh (INF-3.2)', /Your curriculum, \d+ subjects, read (just now|\d+ min ago)/.test(subjLine) && !!(await box('button', 'Refresh')), subjLine.match(/Your curriculum[^.]*/)?.[0] ?? '')
+
+  await click('[role="tab"]', 'Lecturers')
+  await sleep(2500)
+  const lec = await ev(`[...${root$}.querySelectorAll('[data-lecturer]')].map((c) => ({ key: c.getAttribute('data-lecturer'), mails: [...c.querySelectorAll('a[href^="mailto:"]')].map((a) => a.getAttribute('href')), copy: c.querySelectorAll('button[aria-label^="Copy"]').length, text: c.textContent }))`)
+  note('Lecturers lists each lecturer with both addresses as mail-to links and Copy (INF-5.1)', lec.length > 0 && lec.every((l) => (l.mails.length === 2 && l.mails[0].endsWith('@fe.edu.vn') && l.mails[1].endsWith('@fpt.edu.vn') && l.copy === 2) || (l.mails.length === 0 && l.text.includes('no address is derived'))) && lec.some((l) => l.mails.length === 2), `${lec.length} lecturers: ${lec.map((l) => l.key).join(', ')}`)
+  note('Lecturers shows subjects, the last session and how the addresses are made', lec.every((l) => l.text.includes('Teaches you:') && /Last session|Classes until/.test(l.text)) && (await shadowText()).includes('How these addresses are made'), '')
+  await click('button[aria-label^="Copy"]')
+  await sleep(500)
+  const copied = await ev(`[...${root$}.querySelectorAll('[role="status"]')].map((s) => s.textContent).find((t) => /^Cop/.test(t)) ?? ''`)
+  note('Copy confirms in the status line', /^Copied |^Copy did not work/.test(copied), copied)
+  await click('button[aria-label^="Edit name and note for"]')
+  await sleep(300)
+  await typeInto('form input', 'My lecturer')
+  await click('button', 'Save')
+  await sleep(800)
+  note('a local display name is saved and shown', (await ev(`[...${root$}.querySelectorAll('[data-lecturer]')].some((c) => c.textContent.includes('My lecturer ('))`)), '')
+  await shot('info-lecturers')
+  await viewCheck('Lecturers')
+
+  await click('[role="tab"]', 'News')
+  let newsN = 0
+  for (let i = 0; i < 20 && !newsN; i++) { await sleep(500); newsN = await ev(`${root$}.querySelectorAll('[data-news]').length`) }
+  const newsLine = (await shadowText()).match(/(\d+) items, (\d+) unread/)
+  note('News lists the first FAP news page with priority tags and unread marks (INF-5.1)', newsN >= 15 && !!newsLine && Number(newsLine[2]) === newsN && (await ev(`${root$}.querySelectorAll('[data-news] .sr-only').length`)) === newsN, newsLine?.[0] ?? '')
+  await shot('info-news')
+  await viewCheck('News')
+  await ev(`(() => { const s = [...${root$}.querySelectorAll('select')].find((x) => x.closest('label')?.textContent.startsWith('Priority')); s.value = 'P1'; s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  await sleep(400)
+  const p1 = await ev(`${root$}.querySelectorAll('[data-news]').length`)
+  const filtered = await shadowText()
+  note('the priority filter narrows the list or names the empty result', p1 < newsN || filtered.includes('No news matches these filters'), `${p1} of ${newsN} at Important`)
+  if (filtered.includes('No news matches these filters')) await click('button', 'Show all news')
+  else await ev(`(() => { const s = [...${root$}.querySelectorAll('select')].find((x) => x.closest('label')?.textContent.startsWith('Priority')); s.value = 'all'; s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  await sleep(400)
+  // The title link wraps over lines; click inside its first line box.
+  const linkAt = await ev(`(() => { const a = ${root$}.querySelector('[data-news] a'); a.scrollIntoView({ block: 'nearest' }); const r = a.getClientRects()[0]; return { x: r.left + Math.min(20, r.width / 2), y: r.top + r.height / 2 } })()`)
+  await mouse('mouseMoved', linkAt.x, linkAt.y, 0)
+  await mouse('mousePressed', linkAt.x, linkAt.y)
+  await mouse('mouseReleased', linkAt.x, linkAt.y, 0)
+  await sleep(1500)
+  const opened = (await send('Target.getTargets')).targetInfos.filter((t) => t.url.includes('/News/Detail/'))
+  const newsLine2 = (await shadowText()).match(/(\d+) items, (\d+) unread/)
+  note('opening a news item opens its FAP page in a new tab and marks it read', opened.length === 1 && !!newsLine2 && Number(newsLine2[2]) === newsN - 1, `${opened.length} tab, ${newsLine2?.[0] ?? ''}`)
+  for (const t of opened) await send('Target.closeTarget', { targetId: t.targetId }).catch(() => {})
+  await click('button[aria-pressed]', 'Documents')
+  let docN = 0
+  for (let i = 0; i < 20 && !docN; i++) { await sleep(500); docN = await ev(`${root$}.querySelectorAll('[data-document]').length`) }
+  note('Documents lists the first FAP documents page', docN === 10, `${docN} documents`)
+  await shot('info-documents')
+  await viewCheck('Documents')
+
+  await click('[role="tab"]', 'Status')
+  let stN = 0
+  for (let i = 0; i < 30 && !stN; i++) { await sleep(500); stN = await ev(`${root$}.querySelectorAll('[data-status-course]').length`) }
+  await sleep(2500)
+  const stText = await shadowText()
+  note('Status lists the term courses with grade status, average and attendance (INF-5.2)', stN > 0 && stText.includes('Average:') && /Absent \d+(\.\d)?%/.test(stText), `${stN} courses`)
+  const bellN = await ev(`${root$}.querySelectorAll('[aria-label="Latest FAP notifications"] li').length`)
+  note('Status shows the unread state and the latest FAP notifications', stText.includes('You have unread notifications') && bellN === 5, `${bellN} notifications`)
+  note('Status says how the background refresh is doing', stText.includes('Background refresh: on, every 6 min'), stText.match(/Background refresh:[^.]*\./)?.[0] ?? '')
+  await shot('info-status')
+  await viewCheck('Status')
+
+  await click('[role="tab"]', 'Today')
+  await sleep(1500)
+  const td = await shadowText()
+  note('Today shows the attendance at risk from the info provider (INF-5.1)', td.includes('Attendance at risk') && td.includes('LMO352'), td.match(/Attendance at risk.{0,60}/)?.[0] ?? '')
+  await shot('today-info')
+  await click('button', [...(await ev(`[...${root$}.querySelectorAll('li button')].map((b) => b.textContent.trim())`))].find((t) => t.startsWith('LMO352')) ?? '')
+  await sleep(2500)
+  const focused = await ev(`${root$}.querySelector('[data-status-course].ring-1')?.textContent ?? ''`)
+  note('the Today item opens the course in Info, Status', focused.includes('LMO352'), focused.slice(0, 50))
+  await click('[data-inbox-toggle]')
+  await sleep(500)
+  const inbox = await shadowText()
+  note('the attendance alert reached the inbox (INF-6.1 through INF-1.2)', inbox.includes('LMO352: no absence left'), '')
+  await click('button', 'Close alerts').catch(() => {})
+
+  await click('[role="tab"]', 'Schedule')
+  await sleep(300)
+  await click('[role="tab"]', 'Exams')
+  await sleep(800)
+  await click('button[aria-pressed]', (await ev(`[...${root$}.querySelectorAll('button[aria-pressed]')].map((b) => b.textContent).find((t) => t.startsWith('Past')) ?? ''`)))
+  await sleep(500)
+  const ex = await shadowText()
+  note('Exams marks the resit and links each exam to its grade status (INF-5.2)', ex.includes('Resit') && (await ev(`${root$}.querySelectorAll('button[aria-label^="Grade status of"]').length`)) > 0, '')
+  const refreshBtn = await box('button[aria-label^="Refresh the mark sheet of"]')
+  note('Refresh mark sheet is offered once the results date has passed', !!refreshBtn, '')
+  if (refreshBtn) {
+    await click('button[aria-label^="Refresh the mark sheet of"]')
+    await sleep(2500)
+    const msg = await ev(`[...${root$}.querySelectorAll('[role="status"], [role="alert"]')].map((s) => s.textContent).find((t) => t.startsWith('Mark sheet read') || t.includes('not on FAP')) ?? ''`)
+    note('Refresh mark sheet reads the sheet and says the average', msg.startsWith('Mark sheet read'), msg)
+  }
+  await shot('exams-overview')
+  await viewCheck('Exams')
+  await click('button[aria-label^="Grade status of"]')
+  await sleep(1500)
+  const selected = await ev(`[...${root$}.querySelectorAll('[role="tab"][aria-selected="true"]')].map((t) => t.textContent.trim())`)
+  note('Grade status opens Grades, Courses', selected.includes('Grades') && selected.some((t) => t.startsWith('Courses')), JSON.stringify(selected))
+
+  await click('button', 'Settings')
+  await sleep(800)
+  const set = await shadowText()
+  note('Settings lists background refresh, its interval, watch keywords and the attendance and news notifications', ['Background refresh', 'Background refresh interval (minutes)', 'Watch keywords', 'Notify attendance risk', 'Notify important news'].every((x) => set.includes(x)), '')
+  await shot('settings-info')
+
+  // One background cycle, fired from the service worker alarm, served by the fixtures.
+  const bgOf = () => evW(`chrome.storage.local.get('bg').then((r) => r.bg?.data ?? null)`)
+  const alarm0 = await evW(`chrome.alarms.get('bg-refresh').then((a) => a ? a.periodInMinutes : null)`)
+  note('the background refresh alarm is set every 6 minutes by default (INF-3.1)', alarm0 === 6, `period ${alarm0}`)
+  const before = served.length
+  const t1 = Date.now()
+  await evW(`chrome.alarms.create('bg-refresh', { when: Date.now() + 200 })`)
+  let bg = null
+  for (let i = 0; i < 40 && !(bg?.lastRunAt > t1); i++) { await sleep(500); bg = await bgOf() }
+  const cycleReqs = served.slice(before).filter((r) => r.at >= t1)
+  note('a background cycle runs in the FAP tab with at most 6 FAP requests', !!bg && bg.lastRunAt > t1 && bg.lastRequests <= 6 && cycleReqs.length <= 6, `${bg?.lastResult ?? 'no run'}; served ${cycleReqs.length}: ${cycleReqs.map((r) => r.url.split('?')[0]).join(', ')}`)
+  await shadowSwitch('Background refresh')
+  await sleep(800)
+  const alarmOff = await evW(`chrome.alarms.get('bg-refresh').then((a) => a ? 'set' : 'cleared')`)
+  const before2 = served.length
+  await evW(`chrome.alarms.create('bg-refresh', { when: Date.now() + 200 })`)
+  await sleep(3000)
+  const bg2 = await bgOf()
+  note('with the setting off the alarm is cleared and a stray tick runs nothing', alarmOff === 'cleared' && bg2.lastRunAt === bg.lastRunAt && served.length === before2 && (await evW(`chrome.alarms.get('bg-refresh').then((a) => !a)`)), `alarm ${alarmOff}, ${served.length - before2} requests`)
+  await shadowSwitch('Background refresh')
+  await sleep(800)
+  note('turning it back on sets the alarm again', (await evW(`chrome.alarms.get('bg-refresh').then((a) => a ? a.periodInMinutes : null)`)) === 6, '')
+  await click('button', 'Back').catch(() => {})
+  await sleep(400)
+
+  // The new views at 320 px, the narrowest panel.
+  await ev(`(() => { const p = ${root$}.querySelector('[aria-label="FAP-AIO"]'); p.style.width = '320px'; p.style.minWidth = '320px'; p.style.maxWidth = '320px' })()`)
+  await sleep(400)
+  await click('[role="tab"]', 'Info')
+  await sleep(400)
+  for (const v of ['Lecturers', 'News', 'Status']) {
+    await click('[role="tab"]', (await ev(`[...${root$}.querySelectorAll('[role="tab"]')].map((t) => t.textContent.trim()).find((t) => t.startsWith(${JSON.stringify(v)})) ?? ''`)))
+    await sleep(1500)
+    await shot(`info-${v.toLowerCase()}-320`)
+    await viewCheck(`${v} at 320 px`)
+  }
+  await ev(`(() => { const p = ${root$}.querySelector('[aria-label="FAP-AIO"]'); p.style.width = ''; p.style.minWidth = ''; p.style.maxWidth = '' })()`)
+  await sleep(300)
 
   // ---- F-23: the Settings search and section buttons stay at the top, also at 320 px. ----
   await click('button', 'Settings')
